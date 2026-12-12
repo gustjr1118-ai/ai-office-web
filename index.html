@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#B2C7D9" />
+<title>AI 비서실 · OFFICE CHAT</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='24' fill='%23B2C7D9'/><circle cx='34' cy='48' r='15' fill='%2338BDF8'/><circle cx='62' cy='52' r='13' fill='%231E6B5A'/></svg>" />
+<link rel="stylesheet" href="css/app.css" />
+</head>
+<body>
+
+<!-- ══════════════════════════ 로그인 게이트 ══════════════════════════ -->
+<div id="gate" class="gate" hidden>
+  <div class="gate-card">
+    <div class="gate-avatars" id="gate-avatars"></div>
+    <h1 class="gate-title">AI 비서실</h1>
+    <p class="gate-sub">피클 · 뮤즈 · 하크 · 키링 · GPT 닷<br />ChatGPT · 제미나이 · 코덱스 · 안티그래비티<br />아홉 명이 한 방에서 회의합니다.</p>
+
+    <div class="gate-google" id="google-button"></div>
+    <p class="gate-hint" id="gate-hint">Google 계정으로 로그인하면 바로 입장합니다.</p>
+    <div class="gate-notice" id="gate-notice" hidden></div>
+    <button class="btn btn-ghost gate-demo" id="gate-demo-button" type="button">디자인 미리보기 (데모)</button>
+    <p class="gate-foot">허용된 이메일만 입장할 수 있습니다 · 세션 24시간</p>
+  </div>
+</div>
+
+<!-- ══════════════════════════ 앱 ══════════════════════════ -->
+<div id="app" class="app" hidden>
+  <div class="app-frame">
+
+    <header class="chat-head">
+      <div class="ch-left">
+        <div class="cluster" id="cluster" aria-hidden="true"></div>
+        <div class="ch-titles">
+          <h1 id="header-title">OFFICE CHAT</h1>
+          <div class="ch-status">
+            <i class="dot" id="conn-dot"></i>
+            <span id="conn-text">데모 모드</span>
+            <span class="svc-pill" id="svc-pill">데모</span>
+          </div>
+        </div>
+      </div>
+      <div class="ch-right">
+        <button class="round-btn" id="settings-btn" type="button" aria-label="설정">⚙</button>
+        <button class="stop-btn" id="stop-btn" type="button"><i>■</i> 긴급 중지</button>
+      </div>
+      <div class="settings-menu" id="settings-menu" hidden>
+        <div class="menu-row"><span>계정</span><b id="menu-account">데모</b></div>
+        <div class="menu-row"><span>릴레이</span><b id="menu-relay">미설정</b></div>
+        <div class="menu-row"><span>모드</span><b id="menu-mode">데모 미리보기</b></div>
+        <button class="menu-logout" id="menu-logout" type="button">로그아웃</button>
+      </div>
+    </header>
+
+    <nav class="tabs" role="tablist" aria-label="비서실 탭">
+      <button class="tab is-active" role="tab" data-tab="chat" aria-selected="true">
+        <span class="tab-ico">💬</span><span>단톡방</span>
+      </button>
+      <button class="tab" role="tab" data-tab="desk" aria-selected="false">
+        <span class="tab-ico">🎯</span><span>비서실 지시</span>
+      </button>
+      <button class="tab" role="tab" data-tab="cafe" aria-selected="false">
+        <span class="tab-ico">☕</span><span>카페테리아</span>
+      </button>
+    </nav>
+
+    <main class="panels">
+      <!-- ───────────── 💬 단톡방 ───────────── -->
+      <section class="panel is-active" id="panel-chat" role="tabpanel">
+        <div class="chat-log" id="chat-log" aria-live="polite">
+          <div class="day-divider"><span id="day-label">오늘</span></div>
+        </div>
+
+        <div class="composer">
+          <div class="tools-row">
+            <div class="mode-toggle" id="mode-toggle">
+              <button type="button" class="mode-btn" data-mode="single">1회 질문</button>
+              <button type="button" class="mode-btn is-active" data-mode="meeting">자동 회의</button>
+            </div>
+            <div class="turn-picker" id="turn-picker">
+              <button type="button" class="turn-pill is-active" data-turns="4">4턴</button>
+              <button type="button" class="turn-pill" data-turns="6">6턴</button>
+              <button type="button" class="turn-pill" data-turns="8">8턴</button>
+            </div>
+            <button class="tidy-btn" id="tidy-button" type="button" data-on="0">정리</button>
+          </div>
+          <div class="mention-bar" id="mention-bar"></div>
+          <div class="input-row">
+            <textarea id="chat-input" rows="1" placeholder="메시지 입력" maxlength="2000"></textarea>
+            <button class="send-btn" id="chat-send" type="button" aria-label="보내기">↑</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ───────────── 🎯 비서실 지시 ───────────── -->
+      <section class="panel" id="panel-desk" role="tabpanel">
+        <div class="desk-scroll">
+          <div class="desk-intro">
+            <h2>누구에게 지시할까요?</h2>
+            <p>한 명을 골라 1회 질문을 보냅니다 · 답변은 25초마다 확인합니다.</p>
+          </div>
+          <div class="desk-groups" id="desk-members"></div>
+
+          <div class="desk-form">
+            <label class="field-label" for="desk-input">지시 내용</label>
+            <textarea id="desk-input" rows="3" placeholder="예) 오늘 올릴 카드뉴스 10편 목록만 뽑아줘" maxlength="2000"></textarea>
+            <div class="desk-form-foot">
+              <span class="desk-target" id="desk-target">대상: 뮤즈</span>
+              <button class="btn btn-primary" id="desk-send" type="button">지시 보내기</button>
+            </div>
+          </div>
+
+          <div class="desk-log-head">
+            <h3>최근 지시</h3>
+            <span class="poll-dot" id="desk-poll">25초마다 확인</span>
+          </div>
+          <div class="desk-log" id="desk-log"></div>
+        </div>
+      </section>
+
+      <!-- ───────────── ☕ 카페테리아 ───────────── -->
+      <section class="panel panel-cafe" id="panel-cafe" role="tabpanel">
+        <div class="cafe-wrap">
+          <canvas id="cafe-canvas"></canvas>
+          <div class="cafe-hud">
+            <span class="cafe-badge" id="cafe-badge" data-mode="demo"><i></i><b>데모 미리보기</b></span>
+            <span class="cafe-online" id="cafe-online">0명 접속</span>
+          </div>
+          <div class="cafe-tip" id="cafe-tip">캐릭터를 눌러 보세요</div>
+        </div>
+        <div class="cafe-legend" id="cafe-legend"></div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<!-- ══════════════════════════ 캐릭터 시트 ══════════════════════════ -->
+<div class="sheet-backdrop" id="sheet-backdrop" hidden></div>
+<div class="sheet" id="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="sheet-name">
+  <div class="sheet-grab"></div>
+  <div class="sheet-head">
+    <div class="sheet-avatar" id="sheet-avatar">ㅎ</div>
+    <div class="sheet-title">
+      <h3 id="sheet-name">피클</h3>
+      <p id="sheet-role">비서</p>
+    </div>
+    <button class="icon-btn sheet-close" id="sheet-close" type="button" aria-label="닫기">✕</button>
+  </div>
+  <div class="sheet-body">
+    <div class="sheet-row"><span>그룹</span><b id="sheet-tier">상시</b></div>
+    <div class="sheet-row"><span>상태</span><b id="sheet-state">대기 중</b></div>
+    <div class="sheet-row"><span>최근 한마디</span><b id="sheet-line">—</b></div>
+    <div class="sheet-quote" id="sheet-quote"></div>
+  </div>
+  <div class="sheet-actions">
+    <button class="btn btn-primary" id="sheet-talk" type="button">바로 말 걸기</button>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<script src="js/config.js"></script>
+<script src="js/members.js"></script>
+<script src="js/store.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/chat.js"></script>
+<script src="js/desk.js"></script>
+<script src="js/cafeteria.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
