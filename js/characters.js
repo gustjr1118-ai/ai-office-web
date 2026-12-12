@@ -1,4 +1,4 @@
-/* 🎭 9인 대표 캐릭터 — canvas 드로잉 라이브러리
+/* 🎭 6인 대표 캐릭터 — canvas 드로잉 라이브러리
    카페테리아·범례·시트·아바타가 모두 이 한 벌의 그림을 씁니다.
    좌표계: 발이 (0,0), 위쪽이 -y.  draw() 가 (x,y) 로 옮겨 그립니다. */
 (function () {
@@ -146,50 +146,7 @@
     ell(g, 33, -72, 8, 8, skin);
   }
 
-  /* ─────────────────────────── ③ 하크 (올빼미 검수관) ─────────────────────────── */
-  function hark(g, o) {
-    const em = "#34D399", deep = "#0F5F4A", mint = "#DBFBEC", gold = "#F5A623";
-    frr(g, -20, -8, 12, 8, 4, gold);
-    frr(g, 8, -8, 12, 8, 4, gold);
-    /* 몸통 */
-    g.beginPath();
-    g.moveTo(0, -126);
-    g.bezierCurveTo(30, -126, 38, -94, 35, -58);
-    g.bezierCurveTo(33, -24, 18, -4, 0, -4);
-    g.bezierCurveTo(-18, -4, -33, -24, -35, -58);
-    g.bezierCurveTo(-38, -94, -30, -126, 0, -126);
-    g.closePath();
-    g.fillStyle = lg(g, -35, -122, 35, -4, [[0, em], [1, deep]]);
-    g.fill();
-    /* 귀깃 */
-    g.beginPath(); g.moveTo(-26, -114); g.lineTo(-33, -134); g.lineTo(-11, -122); g.closePath();
-    g.fillStyle = deep; g.fill();
-    g.beginPath(); g.moveTo(26, -114); g.lineTo(33, -134); g.lineTo(11, -122); g.closePath();
-    g.fillStyle = deep; g.fill();
-    /* 얼굴판 */
-    ell(g, 0, -90, 29, 28, mint);
-    /* 눈 */
-    ell(g, -12, -92, 11.5, 12, "#FFFFFF");
-    ell(g, 12, -92, 11.5, 12, "#FFFFFF");
-    eyes(g, -12, 12, -92, 5.4, o.blink, "#123A2E");
-    /* 부리 */
-    g.beginPath(); g.moveTo(-6, -83); g.lineTo(6, -83); g.lineTo(0, -71); g.closePath();
-    g.fillStyle = gold; g.fill();
-    /* 배 */
-    ell(g, 0, -42, 20, 22, "rgba(219,251,236,.18)");
-    /* 날개 */
-    g.save(); g.translate(-33, -64); g.rotate(0.26); ell(g, 0, 0, 9, 20, deep); g.restore();
-    g.save(); g.translate(33, -64); g.rotate(-0.26); ell(g, 0, 0, 9, 20, deep); g.restore();
-    /* 돋보기 */
-    g.save();
-    g.translate(34, -34); g.rotate(0.55);
-    ring(g, 0, -4, 12, 4.5, "#B4C0CC");
-    ell(g, 0, -4, 9.4, 9.4, "rgba(191,219,254,.62)");
-    line(g, 6, 10, 12, 22, "#8A6A48", 6);
-    g.restore();
-  }
-
-  /* ─────────────────────────── ④ 키링 (열쇠고리) ─────────────────────────── */
+  /* ─────────────────────────── ③ 키링 (열쇠고리) ─────────────────────────── */
   function keyring(g, o) {
     const coral = "#FB7185", deep = "#E11D48", pale = "#FFB3C0";
     /* 금속 링 */
@@ -224,7 +181,7 @@
     g.restore();
   }
 
-  /* ─────────────────────────── ⑤ GPT 닷 (미니 로봇) ─────────────────────────── */
+  /* ─────────────────────────── ④ GPT 닷 (미니 로봇) ─────────────────────────── */
   function dot(g, o) {
     const wine = "#7B2D45", dark = "#4A1729", gold = "#FBBF24";
     line(g, 0, -106, 0, -128, gold, 3);
@@ -250,84 +207,7 @@
     ell(g, 34, -64, 8, 12, "#E7A93A");
   }
 
-  /* ─────────────────────────── ⑥ ChatGPT (CSO·감사) ─────────────────────────── */
-  function chatgpt(g, o) {
-    const slate = "#334155", light = "#475569", dark = "#1E293B";
-    frr(g, -24, -10, 22, 10, 5, "#111827");
-    frr(g, 2, -10, 22, 10, 5, "#111827");
-    /* 바지 */
-    frr(g, -22, -42, 18, 34, 6, dark);
-    frr(g, 4, -42, 18, 34, 6, dark);
-    /* 재킷 */
-    frr(g, -25, -104, 50, 66, 17, lg(g, -25, -104, 25, -38, [[0, light], [1, slate]]));
-    /* 셔츠 */
-    g.beginPath(); g.moveTo(-9, -104); g.lineTo(9, -104); g.lineTo(0, -74); g.closePath();
-    g.fillStyle = "#F8FAFC"; g.fill();
-    /* 넥타이 */
-    g.beginPath(); g.moveTo(0, -100); g.lineTo(4, -93); g.lineTo(0, -74); g.lineTo(-4, -93); g.closePath();
-    g.fillStyle = "#0F172A"; g.fill();
-    line(g, -9, -104, 0, -78, "rgba(15,23,42,.45)", 2);
-    line(g, 9, -104, 0, -78, "rgba(15,23,42,.45)", 2);
-    /* 육각 매듭 배지 */
-    g.save();
-    g.translate(14, -90);
-    hexagon(g, 0, 0, 9.5, Math.PI / 6); g.fillStyle = "#FFFFFF"; g.fill();
-    hexagon(g, 0, 0, 6.8, Math.PI / 6); g.strokeStyle = slate; g.lineWidth = 1.5; g.stroke();
-    hexagon(g, 0, 0, 3.2, 0); g.strokeStyle = slate; g.lineWidth = 1.3; g.stroke();
-    g.restore();
-    /* 팔 */
-    ell(g, -26, -64, 8.5, 17, slate);
-    ell(g, 26, -64, 8.5, 17, slate);
-    ell(g, -26, -48, 6, 6, "#F3E7DC");
-    ell(g, 26, -48, 6, 6, "#F3E7DC");
-    /* 머리 */
-    frr(g, -7, -108, 14, 10, 4, "#E7D6C6");
-    ell(g, 0, -124, 22, 21, "#F3E7DC");
-    g.beginPath(); g.ellipse(0, -132, 22.6, 15, 0, Math.PI, TAU);
-    g.fillStyle = "#243244"; g.fill();
-    eyes(g, -8, 8, -123, 4.2, o.blink, "#243244");
-    smile(g, 0, -113, 4.5, 3, "#9A7F6C", 2);
-  }
-
-  /* ─────────────────────────── ⑦ 제미나이 (별빛) ─────────────────────────── */
-  function gemini(g, o) {
-    const blue = "#3B82F6", light = "#93C5FD", deep = "#1D4ED8", gold = "#FDE68A";
-    /* 망토 */
-    g.beginPath();
-    g.moveTo(-20, -104);
-    g.bezierCurveTo(-44, -78, -52, -34, -46, -6);
-    g.lineTo(46, -6);
-    g.bezierCurveTo(52, -34, 44, -78, 20, -104);
-    g.closePath();
-    g.fillStyle = "rgba(147,197,253,.5)"; g.fill();
-    /* 망토 깃 */
-    g.beginPath(); g.moveTo(-24, -106); g.lineTo(0, -88); g.lineTo(24, -106); g.closePath();
-    g.fillStyle = "rgba(191,219,254,.85)"; g.fill();
-    /* 발 */
-    frr(g, -20, -8, 16, 8, 4, deep);
-    frr(g, 4, -8, 16, 8, 4, deep);
-    /* 몸통 */
-    frr(g, -26, -104, 52, 92, 24, lg(g, -26, -104, 26, -12, [[0, light], [1, blue]]));
-    star(g, -13, -58, 7, 3, 4, 0, "rgba(255,255,255,.85)");
-    star(g, 13, -40, 5, 2.2, 4, 0, "rgba(255,255,255,.7)");
-    /* 머리 */
-    ell(g, 0, -122, 20, 19, "#EEF6FF");
-    g.beginPath(); g.ellipse(0, -130, 21, 12, 0, Math.PI, TAU);
-    g.fillStyle = "#2563EB"; g.fill();
-    eyes(g, -7.5, 7.5, -121, 3.8, o.blink, "#1E3A8A");
-    smile(g, 0, -113, 5, 4, "#7C93C6", 2);
-    /* 왕관 별 */
-    g.save();
-    g.shadowColor = "rgba(253,230,138,.9)";
-    g.shadowBlur = 12;
-    star(g, 0, -152, 15, 5, 4, 0, gold);
-    g.restore();
-    star(g, 0, -152, 7, 2.4, 4, 0, "#FFFBEB");
-    star(g, 20, -140, 6, 2.4, 4, 0, "rgba(255,255,255,.95)");
-    star(g, -21, -142, 4.5, 1.8, 4, 0, "rgba(255,255,255,.8)");
-  }
-
-  /* ─────────────────────────── ⑧ 코덱스 (개발자) ─────────────────────────── */
+  /* ─────────────────────────── ⑤ 코덱스 (개발자) ─────────────────────────── */
   function codexBadge(g, y) {
     frr(g, -16, y, 32, 19, 6, "rgba(255,255,255,.95)");
     const c = "#4338CA", w = 2.3;
@@ -396,7 +276,7 @@
     ell(g, 29, -64, 9, 16, indigo);
   }
 
-  /* ─────────────────────────── ⑨ 안티그래비티 (우주비행사) ─────────────────────────── */
+  /* ─────────────────────────── ⑥ 안티그래비티 (우주비행사) ─────────────────────────── */
   function antigravity(g, o) {
     const orange = "#F97316", brown = "#7C2D12", cream = "#FFF7ED";
     /* 제트팩 */
@@ -440,17 +320,14 @@
 
   /* ─────────────────────────── 표 ─────────────────────────── */
   const DRAW = {
-    pickle, muse, hark, keyring, dot, chatgpt, gemini, codex, antigravity
+    pickle, muse, keyring, dot, codex, antigravity
   };
   /* w·h = 캐릭터가 차지하는 상자, focus = 아이콘으로 쓸 때 확대할 얼굴 위치(로컬 y)·배율 */
   const BOX = {
     pickle: { w: 96, h: 142, focus: { y: -78, zoom: 1.42 } },
     muse: { w: 100, h: 158, focus: { y: -112, zoom: 1.5 } },
-    hark: { w: 96, h: 142, focus: { y: -88, zoom: 1.5 } },
     keyring: { w: 96, h: 158, focus: { y: -82, zoom: 1.45 } },
     dot: { w: 88, h: 142, focus: { y: -80, zoom: 1.52 } },
-    chatgpt: { w: 92, h: 150, focus: { y: -112, zoom: 1.5 } },
-    gemini: { w: 112, h: 164, focus: { y: -118, zoom: 1.42 } },
     codex: { w: 100, h: 152, focus: { y: -116, zoom: 1.46 } },
     antigravity: { w: 110, h: 162, focus: { y: -118, zoom: 1.42 } }
   };

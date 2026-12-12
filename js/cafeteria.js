@@ -1,4 +1,8 @@
-/* ☕ 카페테리아 — 9인이 실제로 돌아다니는 비주얼 라운지 */
+/* 🏢 AI 비서실 2층 건물 — 2F 사무실(출근) · 1F 카페테리아(대기)
+   · 출근(online)한 멤버는 2층 사무실 자기 책상에서 모니터 앞에 앉아 일한다.
+   · 미출근(offline / PC 꺼짐) 멤버는 1층 카페테리아에서 소파·테이블·바 카운터에 앉아 기다린다.
+   · 출퇴근이 바뀌면 오른쪽 계단으로 층을 옮겨 다닌다.
+   canvas 좌표계: 폭 W=1000 고정, 높이 H는 화면 비율에 따라 달라진다. */
 (function () {
   const State = window.OfficeState;
   const U = window.U;
@@ -15,7 +19,7 @@
   let scene = null;
   const chars = [];
 
-  const SPEED = 120;
+  const SPEED = 118;
   const FONT = "'Pretendard Variable', 'Pretendard', 'Noto Sans KR', 'Noto Sans CJK KR', 'Malgun Gothic', sans-serif";
   const boxOf = (id) => (window.Characters ? window.Characters.box(id) : { w: 90, h: 140 });
 
@@ -55,14 +59,6 @@
     return [180, 190, 200];
   }
 
-  function mix(color, target, amount) {
-    const a = parseColor(color);
-    const b = parseColor(target);
-    return "rgb(" + Math.round(a[0] * (1 - amount) + b[0] * amount) + "," +
-      Math.round(a[1] * (1 - amount) + b[1] * amount) + "," +
-      Math.round(a[2] * (1 - amount) + b[2] * amount) + ")";
-  }
-
   function linear(x0, y0, x1, y1, stops) {
     const gradient = ctx.createLinearGradient(x0, y0, x1, y1);
     stops.forEach((stop) => gradient.addColorStop(stop[0], stop[1]));
@@ -73,81 +69,106 @@
     return (State.cafeteria || []).find((m) => m.id === id) || null;
   }
 
-  /* ─────────────────────────── layout ─────────────────────────── */
-  function buildScene() {
-    const tall = H > 980;
-    const wallH = clamp(H * (tall ? 0.21 : 0.30), 240, 340);
-    const floor = H - wallH;
-    const f = (a) => wallH + floor * a;
-    const s = {
-      tall, wallH, floor,
-      window: { x: 56, y: 38, w: 300, h: clamp(wallH * 0.58, 130, 196) },
-      board: { x: 398, y: 52, w: 176, h: 120 },
-      shelf: { x: 612, y: 62, w: 190 },
-      counter: { x: 552, y: wallH - 42, w: 428, h: 26 },
-      machine: { x: 872, y: wallH - 42 },
-      sofa: { x: 62, y: f(tall ? 0.09 : 0.22), w: 330 },
-      tableA: { x: tall ? 296 : 566, y: f(tall ? 0.40 : 0.48), r: 106 },
-      tableB: { x: tall ? 690 : 268, y: f(tall ? 0.63 : 0.76), r: 96 },
-      tableC: tall ? { x: 716, y: f(0.25), r: 88 } : null,
-      rug: { x: tall ? 520 : 512, y: f(tall ? 0.52 : 0.52), rx: 300, ry: 160 },
-      rug2: tall ? { x: 690, y: f(0.63), rx: 210, ry: 118 } : null,
-      pcDesk: { x: tall ? 600 : 664, y: f(tall ? 0.88 : 0.82), w: 320, h: 22 },
-      plantA: { x: 78, y: H - 56 },
-      plantB: { x: 964, y: H - 78 },
-      plantC: { x: 470, y: wallH + 16 },
-      plantD: tall ? { x: 62, y: f(0.585) } : null,
-      plantE: tall ? { x: 944, y: f(0.30) } : null,
-      plantF: tall ? { x: 902, y: f(0.60) } : null,
-      lamp: { x: 424, y: f(tall ? 0.30 : 0.28) },
-      lamp2: tall ? { x: 232, y: f(0.665) } : null,
-      shelfUnit: { x: 26, y: wallH + (tall ? 4 : 22), w: 128, h: clamp(floor * (tall ? 0.085 : 0.24), 88, 170) },
-      shelfUnit2: tall ? { x: 20, y: f(0.70), w: 128, h: 150 } : null,
-      sideTable: { x: tall ? 300 : 442, y: f(tall ? 0.16 : 0.34) },
-      sign: { x: tall ? 916 : 886, y: f(tall ? 0.72 : 0.62) }
-    };
-    const seat = (x, y) => ({ x, y });
-    /* 테이블 둘레 — 발이 상판 앞쪽 가장자리에 오도록 */
-    const tableSeats = (t) => t ? [
-      seat(t.x - t.r * 0.95, t.y + t.r * 0.52),
-      seat(t.x + t.r * 0.95, t.y + t.r * 0.52),
-      seat(t.x, t.y + t.r * 1.02)
-    ] : [];
-    s.seats = {
-      sofa: [
-        seat(s.sofa.x + 52, s.sofa.y + 46),
-        seat(s.sofa.x + 134, s.sofa.y + 46),
-        seat(s.sofa.x + 216, s.sofa.y + 46)
-      ],
-      tableA: tableSeats(s.tableA),
-      tableB: tableSeats(s.tableB).slice(0, 2),
-      tableC: tableSeats(s.tableC).slice(0, 2),
-      counter: [
-        seat(592, s.wallH + 86),
-        seat(672, s.wallH + 86)
-      ],
-      machine: seat(906, s.wallH + 92),
-      window: seat(s.sofa.x + 150, s.sofa.y + (tall ? 96 : 96)),
-      lounge: seat(s.sofa.x + 410, s.sofa.y + (tall ? 92 : 88)),
-      pc: [
-        seat(s.pcDesk.x + 70, s.pcDesk.y + 56),
-        seat(s.pcDesk.x + 208, s.pcDesk.y + 56)
-      ],
-      wander: [
-        seat(470, f(0.78)), seat(340, f(0.50)), seat(740, f(0.56)),
-        seat(150, f(0.52)), seat(830, f(0.34)), seat(560, f(0.24)),
-        seat(600, f(0.70)), seat(210, f(0.76)), seat(860, f(0.46))
-      ]
-    };
-    return s;
+  function isOnline(id) {
+    const presence = presenceOf(id);
+    return !!(presence && presence.online);
   }
 
-  /* 모든 좌석 후보 */
-  function allSpots() {
-    const s = scene.seats;
+  /* ─────────────────────────── layout ─────────────────────────── */
+  function buildOffice(officeH) {
+    const wallH = clamp(Math.round(officeH * 0.30), 96, 208);
+    const floorTop = wallH;
+    const floorBottom = officeH - 12;
+    const space = floorBottom - floorTop;
+    const rows = space > 430 ? 2 : 1;
+    const stations = [];
+    if (rows === 1) {
+      for (let i = 0; i < 6; i += 1) {
+        stations.push({ x: 88 + i * 165, y: floorTop + Math.min(space - 96, 206), w: 148, row: 0 });
+      }
+    } else {
+      const ys = [floorTop + space * 0.30, floorTop + space * 0.78];
+      ys.forEach(function (y, r) {
+        [186, 500, 814].forEach(function (x) { stations.push({ x, y, w: 212, row: r }); });
+      });
+    }
+    const meeting = rows > 1 ? { x: 500, y: floorTop + space * 0.54, r: 76 } : null;
+    return {
+      top: 0, bottom: officeH, wallH, floorTop, floorBottom, space, rows, stations, meeting,
+      window: { x: 74, y: Math.round(wallH * 0.14), w: 296, h: clamp(Math.round(wallH * 0.58), 62, 150) },
+      board: { x: 430, y: Math.round(wallH * 0.16), w: 214, h: clamp(Math.round(wallH * 0.56), 60, 132) },
+      clock: { x: 792, y: Math.round(wallH * 0.36) },
+      cooler: { x: 46, y: floorBottom - 46 },
+      plantA: { x: 548, y: floorBottom - 14 },
+      plantB: { x: 24, y: floorTop + 30 }
+    };
+  }
+
+  function buildCafe(cafeTop, cafeH) {
+    const wallH = clamp(Math.round(cafeH * 0.30), 100, 220);
+    const floorTop = cafeTop + wallH;
+    const floorBottom = H - 12;
+    const f = (a) => floorTop + (floorBottom - floorTop) * a;
+    const c = {
+      top: cafeTop, wallH, floorTop, floorBottom, space: floorBottom - floorTop,
+      window: { x: 42, y: cafeTop + Math.round(wallH * 0.16), w: 236, h: clamp(Math.round(wallH * 0.50), 54, 128) },
+      board: { x: 296, y: cafeTop + Math.round(wallH * 0.10), w: 172, h: clamp(Math.round(wallH * 0.50), 56, 118) },
+      shelf: { x: 494, y: cafeTop + Math.round(wallH * 0.22), w: 156 },
+      clock: { x: 690, y: cafeTop + Math.round(wallH * 0.28) },
+      counter: { x: 416, y: cafeTop + wallH - 42, w: 318, h: 26 },
+      machine: { x: 702, y: cafeTop + wallH - 42 },
+      sofa: { x: 58, y: f(0.20), w: 330 },
+      tableA: { x: 336, y: f(0.56), r: 104 },
+      tableB: { x: 706, y: f(0.82), r: 94 },
+      rug: { x: 520, y: f(0.60), rx: 320, ry: 168 },
+      plantA: { x: 76, y: floorBottom - 26 },
+      plantB: { x: 964, y: floorBottom - 54 },
+      plantC: { x: 486, y: cafeTop + wallH + 12 },
+      lamp: { x: 226, y: f(0.32) },
+      shelfUnit: { x: 20, y: cafeTop + wallH + 14, w: 122, h: clamp(Math.round((floorBottom - floorTop) * 0.26), 80, 158) },
+      sideTable: { x: 176, y: f(0.46) },
+      sign: { x: 940, y: f(0.62) }
+    };
+    const seat = (x, y) => ({ x, y });
+    const tableSeats = (t) => [
+      seat(t.x - t.r * 0.95, t.y + t.r * 0.52),
+      seat(t.x + t.r * 0.95, t.y + t.r * 0.52),
+      seat(t.x, t.y + t.r * 1.04)
+    ];
+    c.seats = {
+      sofa: [seat(c.sofa.x + 54, c.sofa.y + 48), seat(c.sofa.x + 140, c.sofa.y + 48), seat(c.sofa.x + 224, c.sofa.y + 48)],
+      tableA: tableSeats(c.tableA),
+      tableB: tableSeats(c.tableB).slice(0, 2),
+      counter: [seat(452, c.floorTop + 84), seat(528, c.floorTop + 84)],
+      machine: [seat(734, c.floorTop + 92)],
+      window: [seat(c.window.x + 120, c.floorTop + 76)],
+      lounge: [seat(452, c.floorTop + 62)],
+      wander: [
+        seat(470, f(0.34)), seat(260, f(0.72)), seat(760, f(0.30)),
+        seat(140, f(0.42)), seat(860, f(0.52)), seat(560, f(0.26)),
+        seat(620, f(0.66)), seat(200, f(0.88))
+      ]
+    };
+    return c;
+  }
+
+  function buildScene() {
+    const officeH = Math.round(H * 0.47);
+    const divH = clamp(Math.round(H * 0.075), 54, 104);
+    const cafeTop = officeH + divH;
+    const office = buildOffice(officeH);
+    const cafe = buildCafe(cafeTop, H - cafeTop);
+    return {
+      office, cafe, divY: officeH, divH, cafeTop,
+      stairs: { x: W - 156, topY: officeH - 78, bottomY: cafe.top + Math.round(cafe.wallH * 0.66), width: 132 }
+    };
+  }
+
+  /* 모든 카페 좌석 후보 */
+  function cafeSpots() {
+    const s = scene.cafe.seats;
     return [].concat(
-      s.sofa, s.counter, [s.window, s.lounge, s.machine],
-      s.tableA, s.tableB, s.tableC || [], s.pc, s.wander
+      s.sofa, s.counter, s.machine, s.window, s.lounge, s.tableA, s.tableB, s.wander
     ).filter(Boolean);
   }
 
@@ -172,15 +193,15 @@
     return chosen;
   }
 
-  /* 바닥을 위·중간·아래로 나눠 고르게 앉힌다 */
-  function spawnSpots(n) {
-    const all = allSpots();
-    const rows = n <= 4 ? 2 : 3;
-    const top = scene.wallH + 40;
-    const bottom = H - 70;
+  /* 카페 바닥을 위·중간·아래로 나눠 고르게 앉힌다 */
+  function spawnCafeSpots(n) {
+    const all = cafeSpots();
+    const rows = n <= 3 ? 2 : 3;
+    const top = scene.cafe.floorTop + 34;
+    const bottom = scene.cafe.floorBottom - 26;
     const rowH = (bottom - top) / rows;
     const picked = [];
-    for (let r = 0; r < rows && picked.length < n; r++) {
+    for (let r = 0; r < rows && picked.length < n; r += 1) {
       const lo = top + rowH * r;
       const hi = lo + rowH;
       let band = all.filter(function (spot) { return spot.y >= lo - 44 && spot.y < hi + 44; });
@@ -196,53 +217,57 @@
     return picked.slice(0, n);
   }
 
+  function officeDeskOf(id) {
+    const index = window.MEMBERS.findIndex((m) => m.id === id);
+    const stations = scene.office.stations;
+    return stations[Math.max(0, index) % stations.length];
+  }
+
   /* ─────────────────────────── characters ─────────────────────────── */
   function spawn() {
     chars.length = 0;
     spawned = true;
-    const s = scene.seats;
-    const spots = spawnSpots(window.MEMBERS.length);
-    window.MEMBERS.forEach(function (member, index) {
-      const presence = presenceOf(member.id);
-      const offline = presence && presence.presence_state === "pc_offline";
-      const standby = presence && presence.presence_state === "api_standby";
-      let spot = spots[index % spots.length];
-      if (offline) spot = s.pc[index % s.pc.length];
-      else if (standby) spot = { x: s.lounge.x + (index % 2) * 46, y: s.lounge.y + (index % 2) * 10 };
+    const cafeSeatList = spawnCafeSpots(window.MEMBERS.length);
+    let cafeIndex = 0;
+    window.MEMBERS.forEach(function (member) {
+      const online = isOnline(member.id);
+      const desk = officeDeskOf(member.id);
+      const spot = online
+        ? { x: desk.x, y: desk.y }
+        : (cafeSeatList[cafeIndex++] || { x: 500, y: scene.cafe.floorTop + 90 });
       chars.push({
-        id: member.id, x: spot.x, y: spot.y, tx: null, ty: null,
+        id: member.id,
+        x: spot.x, y: spot.y, tx: null, ty: null,
+        floor: online ? "office" : "cafe",
         home: { x: spot.x, y: spot.y },
         moving: false, wait: 2 + Math.random() * 6,
         phase: Math.random() * 6.28, facing: 1,
-        dim: offline ? 0.45 : 1
+        dim: 1, crossing: null
       });
     });
   }
 
-  /* 상태에 어울리는 자리로, 지금 자리에서 너무 멀지 않게 옮긴다
-     — 캐릭터들이 서로 몰리지 않고 방 전체에 고르게 흘어져 있도록. */
-  function pickTarget(c) {
+  function cafeTargetFor(c) {
     const presence = presenceOf(c.id);
     const status = presence ? presence.status : "idle";
-    const s = scene.seats;
+    const s = scene.cafe.seats;
     const spotOf = (o) => ({ x: o.tx !== null && o.tx !== undefined ? o.tx : o.x, y: o.ty !== null && o.ty !== undefined ? o.ty : o.y });
-    const others = chars.filter((other) => other !== c).map(spotOf);
+    const others = chars.filter((other) => other !== c && other.floor === "cafe").map(spotOf);
 
     const pools = {
-      coffee: [s.machine].concat(s.counter, [s.machine]),
+      coffee: s.counter.concat([s.machine[0]]),
       resting: s.sofa,
-      working: s.pc.concat([s.tableA[2]]),
-      thinking: [s.window, s.lounge],
-      chatting: s.tableB.concat(s.tableC || [], s.tableA.slice(0, 2)),
+      thinking: s.window.concat(s.lounge),
+      chatting: s.tableA.concat(s.tableB),
+      working: s.tableB.concat(s.lounge),
       idle: s.wander
     };
     const pool = (pools[status] || pools.idle).filter(Boolean);
-    let candidates = pool.concat(s.wander, s.tableA, s.tableB, s.tableC || [], s.sofa, s.counter, s.pc, [s.window, s.lounge])
+    let candidates = pool.concat(s.wander, s.tableA, s.tableB, s.sofa, s.counter, s.machine, [s.window[0], s.lounge[0]])
       .filter(Boolean);
-    /* 자기 자리 근처에서만 움직여 방 전체에 사람이 고르게 남게 한다 */
-    if (c.home) {
+    if (c.home && c.floor === "cafe") {
       const near = candidates.filter(function (spot) {
-        return Math.hypot(spot.x - c.home.x, spot.y - c.home.y) < 430;
+        return Math.hypot(spot.x - c.home.x, spot.y - c.home.y) < 470;
       });
       if (near.length) candidates = near;
     }
@@ -256,36 +281,73 @@
       let nearest = 9999;
       others.forEach(function (other) {
         const d = Math.hypot(other.x - spot.x, other.y - spot.y);
-        if (d < 120) crowd += 1;
+        if (d < 118) crowd += 1;
         if (d < nearest) nearest = d;
       });
       const inPool = pool.indexOf(spot) >= 0;
-      const score = (inPool ? 240 : 0) - dist * 0.45 - homeDist * 0.55 - crowd * 420 + Math.min(nearest, 200) * 0.35;
+      const score = (inPool ? 240 : 0) - dist * 0.45 - homeDist * 0.5 - crowd * 420 + Math.min(nearest, 200) * 0.35;
       if (score > bestScore) { bestScore = score; best = spot; }
     });
 
-    c.tx = clamp(best.x + (Math.random() - 0.5) * 14, 80, W - 80);
-    c.ty = clamp(best.y + (Math.random() - 0.5) * 10, scene.wallH + 62, H - 44);
+    c.tx = clamp(best.x + (Math.random() - 0.5) * 14, 70, W - 70);
+    c.ty = clamp(best.y + (Math.random() - 0.5) * 8, scene.cafe.floorTop + 40, scene.cafe.floorBottom - 8);
   }
 
-  /* ─────────────────────────── update ─────────────────────────── */
+  function startCrossing(c, to) {
+    c.crossing = { t: 0, from: c.floor, to: to };
+    c.tx = null;
+    c.ty = null;
+    c.home = null;
+  }
+
   function update(dt) {
     elapsed += dt;
     chars.forEach(function (c) {
-      const presence = presenceOf(c.id);
-      const offline = presence && presence.presence_state === "pc_offline";
-      const standby = presence && presence.presence_state === "api_standby";
-      c.dim += ((offline ? 0.45 : 1) - c.dim) * Math.min(1, dt * 3);
+      const online = isOnline(c.id);
+      const want = online ? "office" : "cafe";
+      c.dim += (1 - c.dim) * Math.min(1, dt * 3);
 
-      if (offline) {
-        const index = window.MEMBERS.findIndex((m) => m.id === c.id);
-        const seat = scene.seats.pc[index % scene.seats.pc.length];
-        if (Math.abs(c.x - seat.x) > 4 || Math.abs(c.y - seat.y) > 4) { c.tx = seat.x; c.ty = seat.y; }
+      if (!c.crossing && c.floor !== want) startCrossing(c, want);
+
+      if (c.crossing) {
+        const trip = c.crossing;
+        trip.t += dt / 1.5;
+        const p = Math.min(1, trip.t);
+        const stair = { x: scene.stairs.x + scene.stairs.width * 0.55 };
+        const fromY = trip.from === "office" ? scene.office.floorBottom - 34 : scene.cafe.floorTop + 46;
+        const toY = trip.to === "office" ? scene.office.floorBottom - 34 : scene.cafe.floorTop + 46;
+        c.x += (stair.x - c.x) * Math.min(1, dt * 6);
+        c.y = fromY + (toY - fromY) * p;
+        c.moving = true;
+        c.facing = -1;
+        if (p >= 1) {
+          c.floor = trip.to;
+          c.crossing = null;
+          c.x = stair.x;
+          c.y = toY;
+          c.wait = 0.2;
+          if (c.floor === "office") {
+            const desk = officeDeskOf(c.id);
+            c.home = { x: desk.x, y: desk.y };
+            c.tx = desk.x;
+            c.ty = desk.y;
+          } else {
+            c.home = null;
+          }
+        }
+        return;
       }
-      if (standby && c.tx === null) {
-        const index = window.MEMBERS.findIndex((m) => m.id === c.id);
-        const spot = { x: scene.seats.lounge.x + (index % 2) * 46, y: scene.seats.lounge.y + (index % 2) * 10 };
-        if (Math.abs(c.x - spot.x) > 6 || Math.abs(c.y - spot.y) > 6) { c.tx = spot.x; c.ty = spot.y; }
+
+      if (c.floor === "office") {
+        const desk = officeDeskOf(c.id);
+        if (Math.abs(c.x - desk.x) > 3 || Math.abs(c.y - desk.y) > 3) {
+          c.tx = desk.x;
+          c.ty = desk.y;
+        }
+        if (!c.home) c.home = { x: desk.x, y: desk.y };
+      } else {
+        c.wait -= dt;
+        if (!c.moving && c.wait <= 0 && (c.tx === null || c.ty === null)) cafeTargetFor(c);
       }
 
       if (c.tx !== null && c.ty !== null) {
@@ -296,7 +358,7 @@
           c.x = c.tx; c.y = c.ty;
           c.tx = null; c.ty = null;
           c.moving = false;
-          c.wait = 6 + Math.random() * 10;
+          c.wait = c.floor === "office" ? 4 : 7 + Math.random() * 10;
         } else {
           const step = Math.min(distance, SPEED * dt);
           c.x += (dx / distance) * step;
@@ -306,17 +368,16 @@
         }
       } else {
         c.moving = false;
-        c.wait -= dt;
-        if (c.wait <= 0 && !offline && !standby) pickTarget(c);
       }
     });
 
-    // 서로 겹치지 않게 살짝 밀어낸다
+    // 같은 층 안에서만 살짝 밀어낸다
     const gap = 104;
-    for (let i = 0; i < chars.length; i++) {
-      for (let j = i + 1; j < chars.length; j++) {
+    for (let i = 0; i < chars.length; i += 1) {
+      for (let j = i + 1; j < chars.length; j += 1) {
         const a = chars[i];
         const b = chars[j];
+        if (a.floor !== b.floor || a.crossing || b.crossing) continue;
         const dx = b.x - a.x;
         const dy = b.y - a.y;
         const distance = Math.sqrt(dx * dx + dy * dy);
@@ -325,373 +386,489 @@
           const nx = dx / distance;
           const ny = dy / distance;
           a.x -= nx * push * 0.5; b.x += nx * push * 0.5;
-          a.y -= ny * push * 0.24; b.y += ny * push * 0.24;
+          a.y -= ny * push * 0.22; b.y += ny * push * 0.22;
         }
       }
     }
   }
 
-  /* ─────────────────────────── room ─────────────────────────── */
-  function drawWall() {
-    const wallH = scene.wallH;
-    ctx.fillStyle = linear(0, 0, 0, wallH, [[0, "#FCF4E8"], [1, "#EFDFC9"]]);
-    ctx.fillRect(0, 0, W, wallH);
+  /* ─────────────────────────── 2F : office ─────────────────────────── */
+  function drawOfficeWall(o) {
+    ctx.fillStyle = linear(0, 0, 0, o.wallH, [[0, "#F7FAFD"], [1, "#E6EDF5"]]);
+    ctx.fillRect(0, 0, W, o.wallH);
+    ctx.strokeStyle = "rgba(148,168,190,.13)";
+    ctx.lineWidth = 1.5;
+    for (let x = 18; x < W; x += 62) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, o.wallH - 18); ctx.stroke();
+    }
+    // 걸레받이 + 바닥 몰딩
+    ctx.fillStyle = "#CBD8E5";
+    ctx.fillRect(0, o.wallH - 18, W, 18);
+    ctx.fillStyle = "rgba(120,140,165,.18)";
+    ctx.fillRect(0, o.wallH - 20, W, 3);
+
+    // 창문 — 바깥은 푸른 하늘과 도시
+    const win = o.window;
+    ctx.save();
+    ctx.shadowColor = "rgba(90,120,160,.22)";
+    ctx.shadowBlur = 16;
+    ctx.fillStyle = "#FFFFFF";
+    roundRect(win.x - 10, win.y - 10, win.w + 20, win.h + 20, 12); ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = linear(win.x, win.y, win.x, win.y + win.h, [[0, "#BEE3FF"], [0.7, "#E4F3FF"], [1, "#F7FCFF"]]);
+    roundRect(win.x, win.y, win.w, win.h, 8); ctx.fill();
+    // 도시 실루엣
+    ctx.fillStyle = "rgba(150,180,210,.45)";
+    const baseY = win.y + win.h * 0.98;
+    [[0.04, 0.34], [0.16, 0.52], [0.27, 0.26], [0.38, 0.44], [0.5, 0.22], [0.62, 0.38], [0.74, 0.30], [0.86, 0.5]].forEach(function (b) {
+      const bw = win.w * 0.09;
+      const bh = win.h * b[1];
+      ctx.fillRect(win.x + win.w * b[0], baseY - bh, bw, bh);
+    });
+    ctx.fillStyle = "rgba(255,255,255,.55)";
+    [[0.22, 0.3, 34], [0.34, 0.26, 24], [0.66, 0.34, 30]].forEach(function (cl) {
+      ellipse(win.x + win.w * cl[0], win.y + win.h * cl[1], cl[2], cl[2] * 0.5);
+    });
+    ctx.strokeStyle = "#FFFFFF";
+    ctx.lineWidth = 8;
+    ctx.beginPath(); ctx.moveTo(win.x + win.w / 2, win.y); ctx.lineTo(win.x + win.w / 2, win.y + win.h); ctx.stroke();
+    ctx.strokeStyle = "#C9D8E6";
+    ctx.lineWidth = 4;
+    roundRect(win.x, win.y, win.w, win.h, 8); ctx.stroke();
+
+    // 화이트보드
+    const board = o.board;
+    ctx.fillStyle = "#FFFFFF";
+    roundRect(board.x, board.y, board.w, board.h, 8); ctx.fill();
+    ctx.strokeStyle = "#B9C7D6";
+    ctx.lineWidth = 4;
+    roundRect(board.x, board.y, board.w, board.h, 8); ctx.stroke();
+    ctx.fillStyle = "#2F4A63";
+    ctx.font = "800 15px " + FONT;
+    ctx.textAlign = "center";
+    ctx.fillText("2F · OFFICE", board.x + board.w / 2, board.y + 24);
+    ctx.strokeStyle = "rgba(120,150,180,.45)";
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 3; i += 1) {
+      const y = board.y + 42 + i * 14;
+      ctx.beginPath();
+      ctx.moveTo(board.x + 16, y);
+      ctx.lineTo(board.x + board.w - 24 - (i === 2 ? 42 : 0), y);
+      ctx.stroke();
+    }
+    // 포스트잇
+    ["#FDE68A", "#BFDBFE", "#FBCFE8"].forEach(function (color, i) {
+      ctx.fillStyle = color;
+      roundRect(board.x + board.w - 54 + (i % 2) * 26, board.y + 34 + i * 24, 22, 20, 3); ctx.fill();
+    });
+    ctx.textAlign = "left";
+
+    // 벽시계
+    ctx.fillStyle = "#FFFFFF";
+    ellipse(o.clock.x, o.clock.y, 22, 22, "#FFFFFF");
+    ctx.strokeStyle = "#9FB2C4";
+    ctx.lineWidth = 3.4;
+    ctx.beginPath(); ctx.arc(o.clock.x, o.clock.y, 22, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = "#4B6274";
+    ctx.lineWidth = 2.4;
+    const t = elapsed * 0.04;
+    ctx.beginPath(); ctx.moveTo(o.clock.x, o.clock.y); ctx.lineTo(o.clock.x + Math.sin(t) * 11, o.clock.y - Math.cos(t) * 11); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(o.clock.x, o.clock.y); ctx.lineTo(o.clock.x + Math.sin(t * 6) * 15, o.clock.y - Math.cos(t * 6) * 15); ctx.stroke();
+  }
+
+  function drawOfficeFloor(o) {
+    ctx.fillStyle = linear(0, o.floorTop, 0, o.floorBottom, [[0, "#E9EFF6"], [0.6, "#DCE5EF"], [1, "#CFDAE6"]]);
+    ctx.fillRect(0, o.floorTop, W, o.floorBottom - o.floorTop);
+    ctx.strokeStyle = "rgba(140,162,186,.16)";
+    ctx.lineWidth = 1.4;
+    const step = Math.max(44, (o.floorBottom - o.floorTop) / 7);
+    for (let y = o.floorTop + step; y < o.floorBottom; y += step) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+    }
+    for (let row = 0, y = o.floorTop; y < o.floorBottom; y += step, row += 1) {
+      for (let x = (row % 2) * 70; x < W; x += 140) {
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, Math.min(y + step, o.floorBottom)); ctx.stroke();
+      }
+    }
+    const glow = ctx.createRadialGradient(240, o.floorTop + 30, 30, 240, o.floorTop + 60, 460);
+    glow.addColorStop(0, "rgba(255,255,255,.55)");
+    glow.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, o.floorTop, W, o.floorBottom - o.floorTop);
+  }
+
+  function drawMonitor(x, deskY, index) {
+    const screenW = 46;
+    const screenH = 32;
+    const top = deskY - screenH - 8;
+    // 스탠드
+    ctx.fillStyle = "#8D9AAA";
+    roundRect(x - 3, deskY - 8, 6, 8, 2); ctx.fill();
+    ctx.fillStyle = "#AEB9C6";
+    roundRect(x - 12, deskY - 2, 24, 4, 2); ctx.fill();
+    // 화면
+    ctx.fillStyle = "#1E2A38";
+    roundRect(x - screenW / 2 - 2, top - 2, screenW + 4, screenH + 4, 5); ctx.fill();
+    ctx.fillStyle = linear(x, top, x, top + screenH, [[0, "#22344A"], [1, "#16232F"]]);
+    roundRect(x - screenW / 2, top, screenW, screenH, 3); ctx.fill();
+    // 코드 줄 — 살아 있는 느낌으로 폭이 조금씩 변한다
+    const colors = ["#38BDF8", "#A78BFA", "#34D399", "#FBBF24", "#FB7185"];
+    for (let line = 0; line < 5; line += 1) {
+      const pulse = 0.62 + 0.38 * Math.sin(elapsed * 1.6 + index * 1.3 + line);
+      ctx.globalAlpha = 0.55 + pulse * 0.35;
+      ctx.fillStyle = colors[(line + index) % colors.length];
+      const width = 8 + ((line * 7 + index * 5 + Math.sin(elapsed + line) * 3) % 16) + 8;
+      ctx.fillRect(x - screenW / 2 + 5, top + 5 + line * 5.4, Math.min(width, screenW - 10), 2.4);
+    }
+    ctx.globalAlpha = 1;
+    // 화면 빛
+    const halo = ctx.createRadialGradient(x, top + screenH / 2, 4, x, top + screenH / 2, 42);
+    halo.addColorStop(0, "rgba(120,190,255,.20)");
+    halo.addColorStop(1, "rgba(120,190,255,0)");
+    ctx.fillStyle = halo;
+    ctx.fillRect(x - 46, top - 20, 92, screenH + 44);
+  }
+
+  function drawStation(station, index) {
+    const { x, y } = station;
+    const dw = station.w || 150;
+    const deskY = y - 58;
+    // 바닥 그림자 + 자리 매트
+    ellipse(x, y + 3, dw * 0.36, 9, "rgba(70,92,118,.16)");
+    // 의자 등받이 (캐릭터 뒤)
+    ctx.fillStyle = "#5B6B80";
+    roundRect(x - 26, deskY + 24, 52, 30, 12); ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,.14)";
+    roundRect(x - 21, deskY + 28, 42, 8, 4); ctx.fill();
+    // 책상 다리
+    ctx.fillStyle = "#9AA6B4";
+    ctx.fillRect(x - dw / 2 + 14, deskY + 34, 7, y - deskY - 34);
+    ctx.fillRect(x + dw / 2 - 21, deskY + 34, 7, y - deskY - 34);
+    // 상판
+    ctx.fillStyle = linear(x - dw / 2, deskY, x + dw / 2, deskY + 14, [[0, "#F3F6FA"], [1, "#DFE7F0"]]);
+    roundRect(x - dw / 2, deskY, dw, 13, 5); ctx.fill();
+    ctx.strokeStyle = "rgba(140,160,182,.5)";
+    ctx.lineWidth = 1.6;
+    roundRect(x - dw / 2, deskY, dw, 13, 5); ctx.stroke();
+    // 앞면
+    ctx.fillStyle = "#CBD5E1";
+    roundRect(x - dw / 2 + 4, deskY + 13, dw - 8, 16, 4); ctx.fill();
+
+    drawMonitor(x - dw * 0.33, deskY, index);
+    // 서류 · 머그
+    ctx.fillStyle = "#FFFFFF";
+    roundRect(x + dw * 0.16, deskY + 2, 30, 8, 2); ctx.fill();
+    ctx.fillStyle = "rgba(120,140,165,.35)";
+    ctx.fillRect(x + dw * 0.18, deskY + 4, 22, 1.6);
+    ctx.fillStyle = "#FDF9F2";
+    roundRect(x + dw * 0.40, deskY - 8, 15, 12, 3); ctx.fill();
+    ctx.fillStyle = "#C98A5E";
+    ellipse(x + dw * 0.40 + 7.5, deskY - 8, 5.4, 2.4);
+  }
+
+  /* 사무실 가운데 회의 테이블 (층이 높을 때만) */
+  function drawMeetingSpot(spot) {
+    if (!spot) return;
+    const r = spot.r;
+    ctx.fillStyle = "rgba(70,92,118,.12)";
+    ellipse(spot.x, spot.y + r * 0.62, r + 6, r * 0.26);
+    // 의자 2개
+    [[-1, 0.34], [1, 0.34]].forEach(function (side) {
+      const cx = spot.x + side[0] * (r + 26);
+      const cy = spot.y + r * side[1];
+      ctx.fillStyle = "#5B6B80";
+      roundRect(cx - 20, cy - 26, 40, 12, 6); ctx.fill();
+      ctx.fillStyle = "#6D7D92";
+      roundRect(cx - 4, cy - 14, 8, 16, 3); ctx.fill();
+    });
+    // 상판
+    ellipse(spot.x, spot.y, r, r * 0.52,
+      linear(spot.x - r, spot.y - r * 0.4, spot.x + r, spot.y + r * 0.4,
+        [[0, "#FBFDFF"], [1, "#DCE6F1"]]));
+    ctx.strokeStyle = "rgba(130,152,176,.55)";
+    ctx.lineWidth = 2.6;
+    ctx.beginPath(); ctx.ellipse(spot.x, spot.y, r, r * 0.52, 0, 0, Math.PI * 2); ctx.stroke();
+    // 기둥
+    ctx.fillStyle = "#AEBBCA";
+    roundRect(spot.x - 5, spot.y + r * 0.5, 10, r * 0.2, 3); ctx.fill();
+    // 위에 놓인 노트북 · 서류 · 컵
+    ctx.fillStyle = "#1E2A38";
+    roundRect(spot.x - 26, spot.y - 20, 30, 7, 2); ctx.fill();
+    ctx.fillStyle = "#38BDF8";
+    ctx.fillRect(spot.x - 22, spot.y - 18, 20, 2);
+    ctx.fillStyle = "#FFFFFF";
+    roundRect(spot.x + 12, spot.y - 6, 26, 8, 2); ctx.fill();
+    ctx.fillStyle = "#FDF9F2";
+    roundRect(spot.x - 4, spot.y + 8, 13, 10, 3); ctx.fill();
+    ctx.fillStyle = "#C98A5E";
+    ellipse(spot.x + 2.5, spot.y + 8, 4.6, 2);
+  }
+
+  function drawCooler(p) {
+    ctx.fillStyle = "rgba(70,92,118,.16)";
+    ellipse(p.x, p.y + 8, 24, 6);
+    ctx.fillStyle = "#E7EEF6";
+    roundRect(p.x - 17, p.y - 58, 34, 58, 6); ctx.fill();
+    ctx.strokeStyle = "rgba(140,160,182,.55)";
+    ctx.lineWidth = 1.6;
+    roundRect(p.x - 17, p.y - 58, 34, 58, 6); ctx.stroke();
+    ctx.fillStyle = "#BFE3F7";
+    roundRect(p.x - 11, p.y - 84, 22, 28, 6); ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,.5)";
+    roundRect(p.x - 7, p.y - 80, 5, 18, 2); ctx.fill();
+    ctx.fillStyle = "#6FA8DC";
+    roundRect(p.x - 8, p.y - 34, 6, 8, 2); ctx.fill();
+    roundRect(p.x + 3, p.y - 34, 6, 8, 2); ctx.fill();
+  }
+
+  function drawDivider() {
+    const y = scene.divY;
+    const h = scene.divH;
+    // 2층 바닥 슬래브
+    ctx.fillStyle = linear(0, y, 0, y + h, [[0, "#C7D5E4"], [0.5, "#AFC0D2"], [1, "#93A6BA"]]);
+    ctx.fillRect(0, y, W, h);
+    ctx.fillStyle = "rgba(255,255,255,.55)";
+    ctx.fillRect(0, y, W, 2.5);
+    ctx.fillStyle = "rgba(60,80,105,.22)";
+    ctx.fillRect(0, y + h - 4, W, 4);
+    // 1층 천장 등
+    const lampCount = 4;
+    for (let i = 0; i < lampCount; i += 1) {
+      const lx = 170 + i * 220;
+      ctx.fillStyle = "rgba(255,247,214,.9)";
+      roundRect(lx - 26, y + h - 3, 52, 5, 2.5); ctx.fill();
+      const glow = ctx.createRadialGradient(lx, y + h, 2, lx, y + h, 90);
+      glow.addColorStop(0, "rgba(255,247,214,.30)");
+      glow.addColorStop(1, "rgba(255,247,214,0)");
+      ctx.fillStyle = glow;
+      ctx.fillRect(lx - 90, y + h - 2, 180, 92);
+    }
+
+    // 계단 — 2층 사무실에서 1층 카페로 내려가는 계단
+    const s = scene.stairs;
+    const steps = 6;
+    const stepH = (s.bottomY - s.topY) / steps;
+    const stepW = s.width;
+    const shift = 18;
+    // 계단 벽(사이드 월)
+    ctx.fillStyle = "rgba(120,138,158,.25)";
+    ctx.beginPath();
+    ctx.moveTo(s.x, s.topY - 8);
+    ctx.lineTo(s.x + stepW + 8, s.topY - 8);
+    ctx.lineTo(s.x + stepW + 8, s.bottomY + 8);
+    ctx.lineTo(s.x - steps * shift, s.bottomY + 8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.save();
+    ctx.shadowColor = "rgba(70,60,50,.22)";
+    ctx.shadowBlur = 10;
+    for (let i = 0; i < steps; i += 1) {
+      const sy = s.topY + i * stepH;
+      const sx = s.x - i * shift;
+      ctx.fillStyle = i % 2 ? "#E7D9C3" : "#DAC7AC";
+      roundRect(sx, sy, stepW + i * shift, stepH + 1, 3); ctx.fill();
+    }
+    ctx.restore();
+    for (let i = 0; i < steps; i += 1) {
+      const sy = s.topY + i * stepH;
+      const sx = s.x - i * shift;
+      ctx.fillStyle = "rgba(255,255,255,.6)";
+      ctx.fillRect(sx, sy, stepW + i * shift, 2.2);
+      ctx.fillStyle = "rgba(120,92,62,.14)";
+      ctx.fillRect(sx, sy + stepH - 2, stepW + i * shift, 2);
+    }
+    // 난간
+    ctx.strokeStyle = "#8C99A8";
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(s.x + stepW - 6, s.topY - 46);
+    ctx.lineTo(s.x + stepW - 6 - steps * shift, s.bottomY - 46);
+    ctx.stroke();
+    ctx.lineWidth = 3.4;
+    for (let i = 0; i <= steps; i += 2) {
+      const sy = s.topY + Math.min(i, steps - 1) * stepH;
+      const sx = s.x - Math.min(i, steps - 1) * shift + stepW * 0.55;
+      ctx.beginPath(); ctx.moveTo(sx, sy - 44); ctx.lineTo(sx, sy - 2); ctx.stroke();
+    }
+    // 계단 표시
+    ctx.fillStyle = "rgba(52,72,96,.55)";
+    ctx.font = "800 10px " + FONT;
+    ctx.textAlign = "right";
+    ctx.fillText("STAIRS ↓", s.x - steps * shift - 6, s.bottomY - 16);
+    ctx.textAlign = "left";
+  }
+
+  /* ─────────────────────────── 1F : cafeteria ─────────────────────────── */
+  function drawCafeWall(c) {
+    ctx.fillStyle = linear(0, c.top, 0, c.floorTop, [[0, "#FCF4E8"], [1, "#EFDFC9"]]);
+    ctx.fillRect(0, c.top, W, c.wallH);
     ctx.strokeStyle = "rgba(190,160,120,.09)";
     ctx.lineWidth = 2;
     for (let x = 26; x < W; x += 50) {
-      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, wallH - 52); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x, c.top); ctx.lineTo(x, c.floorTop - 30); ctx.stroke();
     }
     // 걸레받이
     ctx.fillStyle = "#EAD6B9";
-    ctx.fillRect(0, wallH - 52, W, 52);
+    ctx.fillRect(0, c.floorTop - 26, W, 26);
     ctx.fillStyle = "rgba(160,120,80,.16)";
-    ctx.fillRect(0, wallH - 54, W, 3);
-    ctx.fillStyle = "#D7BC97";
-    ctx.fillRect(0, wallH - 10, W, 10);
+    ctx.fillRect(0, c.floorTop - 28, W, 3);
+
+    // 창문
+    const win = c.window;
+    ctx.save();
+    ctx.shadowColor = "rgba(120,90,50,.22)";
+    ctx.shadowBlur = 14;
+    ctx.fillStyle = "#FFF9F0";
+    roundRect(win.x - 10, win.y - 10, win.w + 20, win.h + 20, 14); ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = linear(win.x, win.y, win.x, win.y + win.h, [[0, "#BFE4FF"], [0.62, "#E5F5FF"], [1, "#FAFDFF"]]);
+    roundRect(win.x, win.y, win.w, win.h, 9); ctx.fill();
+    const sun = ctx.createRadialGradient(win.x + win.w * 0.74, win.y + win.h * 0.30, 4, win.x + win.w * 0.74, win.y + win.h * 0.30, 48);
+    sun.addColorStop(0, "rgba(255,238,176,.95)");
+    sun.addColorStop(1, "rgba(255,238,176,0)");
+    ctx.fillStyle = sun;
+    ctx.fillRect(win.x, win.y, win.w, win.h);
+    ctx.fillStyle = "rgba(255,255,255,.9)";
+    [[0.26, 0.36, 30], [0.33, 0.31, 21], [0.58, 0.62, 26]].forEach(function (cl) {
+      ellipse(win.x + win.w * cl[0], win.y + win.h * cl[1], cl[2], cl[2] * 0.58);
+    });
+    ctx.strokeStyle = "#FFFDF8";
+    ctx.lineWidth = 7;
+    ctx.beginPath(); ctx.moveTo(win.x + win.w / 2, win.y); ctx.lineTo(win.x + win.w / 2, win.y + win.h); ctx.stroke();
+    ctx.strokeStyle = "#E0CBAC";
+    ctx.lineWidth = 3.4;
+    roundRect(win.x, win.y, win.w, win.h, 9); ctx.stroke();
+    ctx.fillStyle = "#E4D0B2";
+    roundRect(win.x - 14, win.y + win.h + 5, win.w + 28, 10, 4); ctx.fill();
+    // 창가 화분
+    ctx.fillStyle = "#C98A5E";
+    roundRect(win.x + 18, win.y + win.h - 6, 40, 20, 5); ctx.fill();
+    ctx.fillStyle = "#4E8F63";
+    for (let i = 0; i < 5; i += 1) {
+      ellipse(win.x + 26 + i * 6, win.y + win.h - 11 - (i % 2) * 7, 7, 12);
+    }
+
+    // 메뉴 보드
+    const board = c.board;
+    ctx.fillStyle = "#2E3A33";
+    roundRect(board.x, board.y, board.w, board.h, 9); ctx.fill();
+    ctx.strokeStyle = "#8C6A45";
+    ctx.lineWidth = 4;
+    roundRect(board.x - 4, board.y - 4, board.w + 8, board.h + 8, 11); ctx.stroke();
+    ctx.fillStyle = "#F3E6CE";
+    ctx.font = "800 22px " + FONT;
+    ctx.textAlign = "center";
+    ctx.fillText("CAFÉ AI", board.x + board.w / 2, board.y + 32);
+    ctx.fillStyle = "rgba(243,230,206,.75)";
+    ctx.font = "500 11px " + FONT;
+    ctx.fillText("espresso · latte · matcha", board.x + board.w / 2, board.y + 51);
+    ctx.strokeStyle = "rgba(243,230,206,.3)";
+    ctx.lineWidth = 1.4;
+    for (let i = 0; i < 3; i += 1) {
+      const y = board.y + 66 + i * 9;
+      ctx.beginPath(); ctx.moveTo(board.x + 18, y); ctx.lineTo(board.x + board.w - 18, y); ctx.stroke();
+    }
+    ctx.textAlign = "left";
+
+    // 벽 선반 + 컵
+    const shelf = c.shelf;
+    ctx.fillStyle = "#B4885A";
+    roundRect(shelf.x, shelf.y + 26, shelf.w, 9, 4); ctx.fill();
+    for (let i = 0; i < 3; i += 1) {
+      const x = shelf.x + 22 + i * 40;
+      ctx.fillStyle = ["#F6F1E7", "#EAD9C4", "#F6F1E7"][i];
+      roundRect(x, shelf.y + 6, 20, 20, 4); ctx.fill();
+      ctx.strokeStyle = "rgba(140,105,70,.28)";
+      ctx.lineWidth = 1.4;
+      roundRect(x, shelf.y + 6, 20, 20, 4); ctx.stroke();
+    }
+    // 벽시계
+    const wx = c.clock.x;
+    const wy = c.clock.y;
+    ellipse(wx, wy, 20, 20, "#FFFDF8");
+    ctx.strokeStyle = "#B4885A";
+    ctx.lineWidth = 3.4;
+    ctx.beginPath(); ctx.arc(wx, wy, 20, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = "#5C4A38";
+    ctx.lineWidth = 2.6;
+    ctx.beginPath(); ctx.moveTo(wx, wy); ctx.lineTo(wx + Math.sin(elapsed * 0.05) * 11, wy - Math.cos(elapsed * 0.05) * 11); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(wx, wy); ctx.lineTo(wx + Math.sin(elapsed * 0.3) * 14, wy - Math.cos(elapsed * 0.3) * 14); ctx.stroke();
   }
 
-  function drawFloor() {
-    const top = scene.wallH;
-    ctx.fillStyle = linear(0, top, 0, H, [[0, "#E8D3B2"], [0.6, "#D8B994"], [1, "#C7A379"]]);
-    ctx.fillRect(0, top, W, H - top);
+  function drawCafeFloor(c) {
+    ctx.fillStyle = linear(0, c.floorTop, 0, c.floorBottom, [[0, "#E8D3B2"], [0.6, "#D8B994"], [1, "#C7A379"]]);
+    ctx.fillRect(0, c.floorTop, W, c.floorBottom - c.floorTop);
     ctx.strokeStyle = "rgba(150,112,74,.14)";
-    ctx.lineWidth = 1.5;
-    for (let y = top + 30; y < H; y += 46) {
+    ctx.lineWidth = 1.4;
+    for (let y = c.floorTop + 26; y < c.floorBottom; y += 42) {
       ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
     }
     ctx.strokeStyle = "rgba(150,112,74,.09)";
-    for (let row = 0, y = top + 30; y < H; y += 46, row++) {
+    for (let row = 0, y = c.floorTop + 26; y < c.floorBottom; y += 42, row += 1) {
       for (let x = (row % 2) * 110; x < W; x += 220) {
-        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 46); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 42); ctx.stroke();
       }
     }
-    const glow = ctx.createRadialGradient(210, scene.wallH + 40, 30, 210, scene.wallH + 60, 460);
-    glow.addColorStop(0, "rgba(255,247,222,.5)");
+    const glow = ctx.createRadialGradient(210, c.floorTop + 30, 30, 210, c.floorTop + 60, 440);
+    glow.addColorStop(0, "rgba(255,247,222,.45)");
     glow.addColorStop(1, "rgba(255,247,222,0)");
     ctx.fillStyle = glow;
-    ctx.fillRect(0, scene.wallH, W, H - scene.wallH);
+    ctx.fillRect(0, c.floorTop, W, c.floorBottom - c.floorTop);
   }
 
-  function drawRug(rugOpt) {
-    const rug = rugOpt || scene.rug;
+  function drawRug(rug) {
     const rx = rug.r ? rug.r : rug.rx;
     const ry = rug.r ? rug.r * 0.52 : rug.ry;
     ctx.save();
-    ellipse(rug.x, rug.y, rx, ry, "rgba(176,110,76,.30)");
-    ctx.strokeStyle = "rgba(255,240,222,.5)";
+    ellipse(rug.x, rug.y, rx, ry, "rgba(176,110,76,.26)");
+    ctx.strokeStyle = "rgba(255,240,222,.45)";
     ctx.lineWidth = 4;
     ctx.beginPath(); ctx.ellipse(rug.x, rug.y, Math.max(10, rx - 18), Math.max(8, ry - 14), 0, 0, Math.PI * 2); ctx.stroke();
-    ctx.strokeStyle = "rgba(120,70,45,.14)";
+    ctx.strokeStyle = "rgba(120,70,45,.12)";
     ctx.lineWidth = 2;
     ctx.beginPath(); ctx.ellipse(rug.x, rug.y, Math.max(8, rx - 46), Math.max(6, ry - 36), 0, 0, Math.PI * 2); ctx.stroke();
     ctx.restore();
   }
 
-  function drawWindow() {
-    const win = scene.window;
-    ctx.save();
-    ctx.shadowColor = "rgba(120,90,50,.25)";
-    ctx.shadowBlur = 18;
-    ctx.fillStyle = "#FFF9F0";
-    roundRect(win.x - 12, win.y - 12, win.w + 24, win.h + 24, 16);
-    ctx.fill();
-    ctx.restore();
-
-    ctx.fillStyle = linear(win.x, win.y, win.x, win.y + win.h, [[0, "#BFE4FF"], [0.62, "#E5F5FF"], [1, "#FAFDFF"]]);
-    roundRect(win.x, win.y, win.w, win.h, 10); ctx.fill();
-
-    const sun = ctx.createRadialGradient(win.x + win.w * 0.74, win.y + win.h * 0.30, 4, win.x + win.w * 0.74, win.y + win.h * 0.30, 54);
-    sun.addColorStop(0, "rgba(255,238,176,.95)");
-    sun.addColorStop(1, "rgba(255,238,176,0)");
-    ctx.fillStyle = sun;
-    ctx.fillRect(win.x, win.y, win.w, win.h);
-
-    ctx.fillStyle = "rgba(255,255,255,.92)";
-    [[0.24, 0.36, 38], [0.31, 0.31, 26], [0.55, 0.62, 30], [0.60, 0.57, 21]].forEach(function (cloud) {
-      ellipse(win.x + win.w * cloud[0], win.y + win.h * cloud[1], cloud[2], cloud[2] * 0.6);
-    });
-
-    ctx.strokeStyle = "#FFFDF8";
-    ctx.lineWidth = 9;
-    ctx.beginPath(); ctx.moveTo(win.x + win.w / 2, win.y); ctx.lineTo(win.x + win.w / 2, win.y + win.h); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(win.x, win.y + win.h * 0.56); ctx.lineTo(win.x + win.w, win.y + win.h * 0.56); ctx.stroke();
-    ctx.strokeStyle = "#E0CBAC";
-    ctx.lineWidth = 4;
-    roundRect(win.x, win.y, win.w, win.h, 10); ctx.stroke();
-
-    // 창턱 + 화분
-    ctx.fillStyle = "#E4D0B2";
-    roundRect(win.x - 16, win.y + win.h + 6, win.w + 32, 12, 5); ctx.fill();
-    ctx.fillStyle = "#C98A5E";
-    roundRect(win.x + 20, win.y + win.h - 6, 46, 24, 6); ctx.fill();
-    ctx.fillStyle = "#4E8F63";
-    for (let i = 0; i < 6; i++) {
-      ellipse(win.x + 30 + i * 7, win.y + win.h - 12 - (i % 2) * 8, 8, 14);
-    }
-  }
-
-  function drawBoard() {
-    const board = scene.board;
-    ctx.fillStyle = "#2E3A33";
-    roundRect(board.x, board.y, board.w, board.h, 10); ctx.fill();
-    ctx.strokeStyle = "#8C6A45";
-    ctx.lineWidth = 5;
-    roundRect(board.x - 5, board.y - 5, board.w + 10, board.h + 10, 13); ctx.stroke();
-    ctx.fillStyle = "#F3E6CE";
-    ctx.font = "800 27px " + FONT;
-    ctx.textAlign = "center";
-    ctx.fillText("CAFÉ AI", board.x + board.w / 2, board.y + 40);
-    ctx.fillStyle = "rgba(243,230,206,.75)";
-    ctx.font = "500 13px " + FONT;
-    ctx.fillText("espresso · latte · matcha", board.x + board.w / 2, board.y + 64);
-    ctx.strokeStyle = "rgba(243,230,206,.3)";
-    ctx.lineWidth = 1.5;
-    for (let i = 0; i < 4; i++) {
-      const y = board.y + 82 + i * 10;
-      ctx.beginPath(); ctx.moveTo(board.x + 24, y); ctx.lineTo(board.x + board.w - 24, y); ctx.stroke();
-    }
-    ctx.textAlign = "left";
-  }
-
-  function drawShelfUnit(unit) {
-    const u = unit || scene.shelfUnit;
-    ellipse(u.x + u.w / 2, u.y + u.h + 8, u.w / 2, 12, "rgba(110,80,50,.16)");
-    ctx.fillStyle = linear(u.x, u.y, u.x, u.y + u.h, [[0, "#A8764C"], [1, "#8A5C38"]]);
-    roundRect(u.x, u.y, u.w, u.h, 8); ctx.fill();
-    ctx.strokeStyle = "rgba(70,45,28,.3)";
-    ctx.lineWidth = 2;
-    roundRect(u.x, u.y, u.w, u.h, 8); ctx.stroke();
-    for (let row = 0; row < 3; row++) {
-      const y = u.y + 44 + row * 46;
-      ctx.fillStyle = "rgba(60,40,25,.35)";
-      ctx.fillRect(u.x + 8, y, u.w - 16, 4);
-      for (let i = 0; i < 4; i++) {
-        ctx.fillStyle = ["#C1663F", "#3F7A6B", "#D9B36C", "#7A5B8E"][(i + row) % 4];
-        const bh = 24 + ((i * 7 + row * 5) % 10);
-        ctx.fillRect(u.x + 16 + i * 27, y - bh, 19, bh);
-        ctx.fillStyle = "rgba(255,255,255,.18)";
-        ctx.fillRect(u.x + 16 + i * 27, y - bh, 4, bh);
-      }
-    }
-    // 화분 하나
-    ctx.fillStyle = "#D08C5C";
-    roundRect(u.x + u.w - 40, u.y - 6, 32, 26, 5); ctx.fill();
-    ctx.fillStyle = "#4C8E62";
-    for (let i = 0; i < 4; i++) ellipse(u.x + u.w - 34 + i * 7, u.y - 12 - (i % 2) * 7, 6, 11);
-  }
-
-  function drawCoatRack() {
-    const x = 512;
-    const y = scene.wallH + 44;
-    ctx.strokeStyle = "#6B4A32";
-    ctx.lineWidth = 6;
-    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - 118); ctx.stroke();
-    ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.moveTo(x - 26, y - 84); ctx.lineTo(x + 26, y - 84); ctx.stroke();
-    ellipse(x, y + 2, 22, 7, "#5C4A38");
-    // 가방 + 목도리
-    ctx.fillStyle = "#C1663F";
-    roundRect(x + 20, y - 92, 26, 34, 6); ctx.fill();
-    ctx.strokeStyle = "#C1663F";
-    ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.arc(x + 33, y - 92, 10, Math.PI, 0); ctx.stroke();
-    ctx.fillStyle = "#6E9C8C";
-    roundRect(x - 34, y - 96, 14, 52, 6); ctx.fill();
-  }
-
-  function drawSideTable() {
-    const t = scene.sideTable;
-    ellipse(t.x, t.y + 26, 34, 10, "rgba(105,72,44,.18)");
-    ctx.fillStyle = "#6F4E33";
-    roundRect(t.x - 4, t.y, 8, 28, 3); ctx.fill();
-    ellipse(t.x, t.y + 28, 20, 7, "#7C583A");
-    ellipse(t.x, t.y, 40, 20, linear(t.x - 40, t.y - 10, t.x + 40, t.y + 10, [[0, "#D8AC7B"], [1, "#A9764A"]]));
-    // 꽃병
-    ctx.fillStyle = "#E9DFD2";
-    roundRect(t.x - 8, t.y - 30, 16, 24, 5); ctx.fill();
-    ctx.strokeStyle = "#5F8F63";
-    ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(t.x, t.y - 30); ctx.lineTo(t.x - 6, t.y - 44); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(t.x, t.y - 30); ctx.lineTo(t.x + 7, t.y - 42); ctx.stroke();
-    ctx.fillStyle = "#E58A9B";
-    ellipse(t.x - 7, t.y - 46, 6, 5);
-    ellipse(t.x + 8, t.y - 44, 5, 4);
-  }
-
-  function drawSign() {
-    const s = scene.sign;
-    ellipse(s.x, s.y + 34, 40, 9, "rgba(105,72,44,.18)");
-    ctx.strokeStyle = "#7A563C";
-    ctx.lineWidth = 7;
-    ctx.beginPath(); ctx.moveTo(s.x - 24, s.y - 34); ctx.lineTo(s.x - 30, s.y + 34); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(s.x + 24, s.y - 34); ctx.lineTo(s.x + 30, s.y + 34); ctx.stroke();
-    ctx.fillStyle = "#2E3A33";
-    roundRect(s.x - 34, s.y - 62, 68, 46, 6); ctx.fill();
-    ctx.strokeStyle = "#8C6A45";
-    ctx.lineWidth = 4;
-    roundRect(s.x - 36, s.y - 64, 72, 50, 8); ctx.stroke();
-    ctx.fillStyle = "#F3E6CE";
-    ctx.font = "800 15px " + FONT;
-    ctx.textAlign = "center";
-    ctx.fillText("OPEN", s.x, s.y - 40);
-    ctx.font = "600 9px " + FONT;
-    ctx.fillText("9:00 – 22:00", s.x, s.y - 24);
-    ctx.textAlign = "left";
-  }
-
-  function drawShelf() {
-    const shelf = scene.shelf;
-    ctx.fillStyle = "#B4885A";
-    roundRect(shelf.x, shelf.y + 30, shelf.w, 10, 4); ctx.fill();
-    for (let i = 0; i < 4; i++) {
-      const x = shelf.x + 22 + i * 44;
-      ctx.fillStyle = ["#F6F1E7", "#EAD9C4", "#F6F1E7", "#D9C3A6"][i];
-      roundRect(x, shelf.y + 6, 22, 24, 5); ctx.fill();
-      ctx.strokeStyle = "rgba(140,105,70,.28)";
-      ctx.lineWidth = 1.5;
-      roundRect(x, shelf.y + 6, 22, 24, 5); ctx.stroke();
-    }
-    // 벽시계
-    ctx.fillStyle = "#FFFDF8";
-    ellipse(540, 128, 26, 26, "#FFFDF8");
-    ctx.strokeStyle = "#B4885A";
-    ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.arc(540, 128, 26, 0, Math.PI * 2); ctx.stroke();
-    ctx.strokeStyle = "#5C4A38";
-    ctx.lineWidth = 3;
-    const t = elapsed * 0.05;
-    ctx.beginPath(); ctx.moveTo(540, 128); ctx.lineTo(540 + Math.sin(t) * 14, 128 - Math.cos(t) * 14); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(540, 128); ctx.lineTo(540 + Math.sin(t * 6) * 18, 128 - Math.cos(t * 6) * 18); ctx.stroke();
-  }
-
-  function drawCounter() {
-    const counter = scene.counter;
-    ctx.fillStyle = "rgba(120,84,52,.16)";
-    roundRect(counter.x + 6, counter.y + 24, counter.w, scene.wallH + 34 - counter.y, 6); ctx.fill();
-    ctx.fillStyle = linear(counter.x, counter.y, counter.x, counter.y + counter.h, [[0, "#D8AC7B"], [1, "#BC8C59"]]);
-    roundRect(counter.x, counter.y, counter.w, counter.h, 7); ctx.fill();
-    ctx.fillStyle = linear(0, counter.y + counter.h, 0, scene.wallH + 30, [[0, "#A9764A"], [1, "#8F5F3A"]]);
-    ctx.fillRect(counter.x + 8, counter.y + counter.h, counter.w - 16, scene.wallH + 30 - counter.y - counter.h);
-    ctx.strokeStyle = "rgba(80,52,30,.22)";
-    ctx.lineWidth = 2;
-    for (let x = counter.x + 52; x < counter.x + counter.w; x += 66) {
-      ctx.beginPath(); ctx.moveTo(x, counter.y + counter.h); ctx.lineTo(x, scene.wallH + 26); ctx.stroke();
-    }
-    for (let i = 0; i < 4; i++) {
-      const x = counter.x + 34 + i * 28;
-      ctx.fillStyle = "#FBF7F0";
-      roundRect(x, counter.y - 16, 17, 16, 4); ctx.fill();
-      ctx.strokeStyle = "rgba(140,105,70,.3)";
-      ctx.lineWidth = 1.2;
-      roundRect(x, counter.y - 16, 17, 16, 4); ctx.stroke();
-    }
-    scene.seats.counter.forEach(function (seat) { drawStool(seat.x, seat.y - 6); });
-  }
-
-  function drawStool(x, y) {
-    ctx.fillStyle = "rgba(90,60,35,.16)";
-    ellipse(x, y + 6, 26, 8);
-    ctx.fillStyle = "#6B4B33";
-    roundRect(x - 4, y - 40, 8, 44, 4); ctx.fill();
-    ctx.fillStyle = linear(x - 26, y - 48, x + 26, y - 30, [[0, "#C08B5B"], [1, "#9C6B41"]]);
-    ellipse(x, y - 44, 28, 11, linear(x - 26, y - 48, x + 26, y - 30, [[0, "#C08B5B"], [1, "#9C6B41"]]));
-    ctx.fillStyle = "rgba(255,255,255,.2)";
-    ellipse(x - 8, y - 47, 11, 4);
-  }
-
-  function drawEspresso() {
-    const m = scene.machine;
-    const x = m.x;
-    const y = m.y;
-    ctx.save();
-    ctx.shadowColor = "rgba(80,60,40,.3)";
-    ctx.shadowBlur = 14;
-    ctx.shadowOffsetY = 5;
-    ctx.fillStyle = linear(x - 44, y - 92, x + 44, y, [[0, "#EDF1F4"], [0.5, "#C6CED5"], [1, "#9CA6AF"]]);
-    roundRect(x - 44, y - 92, 88, 92, 10); ctx.fill();
-    ctx.restore();
-
-    ctx.fillStyle = "#8E99A2";
-    roundRect(x - 44, y - 96, 88, 8, 4); ctx.fill();
-    for (let i = 0; i < 3; i++) {
-      ctx.fillStyle = "#FDF8F0";
-      roundRect(x - 30 + i * 22, y - 112, 15, 14, 3); ctx.fill();
-    }
-    ctx.fillStyle = "#2C343B";
-    ellipse(x - 22, y - 60, 12, 12, "#2C343B");
-    ctx.strokeStyle = "#E3EAEF"; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(x - 22, y - 60); ctx.lineTo(x - 15, y - 67); ctx.stroke();
-    ctx.fillStyle = "#5C666E";
-    roundRect(x + 6, y - 50, 28, 28, 5); ctx.fill();
-    ctx.fillStyle = "#3A4248";
-    roundRect(x + 17, y - 22, 8, 14, 3); ctx.fill();
-    ctx.fillStyle = "#7A4B2A";
-    roundRect(x, y - 16, 22, 6, 3); ctx.fill();
-    ctx.strokeStyle = "#B7C0C7"; ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.moveTo(x + 38, y - 32); ctx.lineTo(x + 45, y - 4); ctx.stroke();
-    ctx.fillStyle = "#D9534F";
-    ellipse(x - 22, y - 82, 3.6, 3.6);
-    for (let i = 0; i < 3; i++) {
-      const t = elapsed * 0.8 + i * 1.4;
-      const offset = Math.sin(t) * 7;
-      const height = 26 + ((elapsed * 20 + i * 16) % 36);
-      ctx.strokeStyle = "rgba(255,255,255,.32)";
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(x + 22 + offset * 0.4, y - 26);
-      ctx.quadraticCurveTo(x + 14 + offset, y - 26 - height * 0.5, x + 22 + offset * 1.4, y - 26 - height);
-      ctx.stroke();
-    }
-  }
-
-  function drawSofa() {
-    const sofa = scene.sofa;
-    const x = sofa.x;
-    const y = sofa.y;
-    ellipse(x + sofa.w / 2, y + 44, sofa.w / 2 + 8, 20, "rgba(110,80,50,.18)");
-    // 등받이
-    ctx.fillStyle = linear(0, y - 74, 0, y, [[0, "#74A493"], [1, "#4E7A6B"]]);
-    roundRect(x, y - 76, sofa.w, 82, 22); ctx.fill();
+  function drawSofa(sofa) {
+    const { x, y } = sofa;
+    ellipse(x + sofa.w / 2, y + 42, sofa.w / 2 + 8, 18, "rgba(110,80,50,.18)");
+    ctx.fillStyle = linear(0, y - 70, 0, y, [[0, "#74A493"], [1, "#4E7A6B"]]);
+    roundRect(x, y - 72, sofa.w, 78, 20); ctx.fill();
     ctx.fillStyle = "rgba(255,255,255,.14)";
-    roundRect(x + 16, y - 66, sofa.w - 32, 26, 12); ctx.fill();
-    // 쿠션
+    roundRect(x + 16, y - 62, sofa.w - 32, 24, 11); ctx.fill();
     [0, 1, 2].forEach(function (i) {
       ctx.fillStyle = i === 1 ? "#7FB0A0" : "#76A796";
-      roundRect(x + 22 + i * (sofa.w - 44) / 3, y - 46, (sofa.w - 58) / 3, 34, 14); ctx.fill();
+      roundRect(x + 22 + (i * (sofa.w - 44)) / 3, y - 44, (sofa.w - 58) / 3, 32, 13); ctx.fill();
       ctx.strokeStyle = "rgba(255,255,255,.16)";
       ctx.lineWidth = 2;
-      roundRect(x + 22 + i * (sofa.w - 44) / 3, y - 46, (sofa.w - 58) / 3, 34, 14); ctx.stroke();
+      roundRect(x + 22 + (i * (sofa.w - 44)) / 3, y - 44, (sofa.w - 58) / 3, 32, 13); ctx.stroke();
     });
-    // 시트
     ctx.fillStyle = "#577F70";
-    roundRect(x + 8, y - 6, sofa.w - 16, 34, 14); ctx.fill();
-    // 팔걸이
+    roundRect(x + 8, y - 6, sofa.w - 16, 32, 13); ctx.fill();
     ctx.fillStyle = "#4B7263";
-    roundRect(x - 12, y - 52, 28, 82, 14); ctx.fill();
-    roundRect(x + sofa.w - 16, y - 52, 28, 82, 14); ctx.fill();
-    // 다리
+    roundRect(x - 12, y - 50, 26, 78, 13); ctx.fill();
+    roundRect(x + sofa.w - 14, y - 50, 26, 78, 13); ctx.fill();
     ctx.fillStyle = "#6B4A32";
-    roundRect(x + 18, y + 30, 10, 16, 4); ctx.fill();
-    roundRect(x + sofa.w - 28, y + 30, 10, 16, 4); ctx.fill();
+    roundRect(x + 18, y + 28, 10, 15, 4); ctx.fill();
+    roundRect(x + sofa.w - 28, y + 28, 10, 15, 4); ctx.fill();
     // 담요
     ctx.fillStyle = "rgba(248,234,210,.92)";
     ctx.beginPath();
-    ctx.moveTo(x + sofa.w - 96, y - 34);
-    ctx.quadraticCurveTo(x + sofa.w - 42, y - 6, x + sofa.w - 66, y + 26);
-    ctx.lineTo(x + sofa.w - 118, y + 18);
-    ctx.quadraticCurveTo(x + sofa.w - 122, y - 12, x + sofa.w - 96, y - 34);
+    ctx.moveTo(x + sofa.w - 92, y - 32);
+    ctx.quadraticCurveTo(x + sofa.w - 40, y - 6, x + sofa.w - 64, y + 24);
+    ctx.lineTo(x + sofa.w - 114, y + 16);
+    ctx.quadraticCurveTo(x + sofa.w - 118, y - 12, x + sofa.w - 92, y - 32);
     ctx.fill();
   }
 
   function drawTable(table) {
     const r = table.r;
-    ellipse(table.x, table.y + r * 0.78, r + 8, r * 0.3, "rgba(105,72,44,.20)");
-    // 기둥
+    ellipse(table.x, table.y + r * 0.74, r + 8, r * 0.28, "rgba(105,72,44,.20)");
     ctx.fillStyle = "#6F4E33";
-    roundRect(table.x - 8, table.y, 16, r * 0.82, 5); ctx.fill();
+    roundRect(table.x - 7, table.y, 14, r * 0.78, 4); ctx.fill();
     ctx.fillStyle = "#7C583A";
-    ellipse(table.x, table.y + r * 0.8, r * 0.38, r * 0.13);
-    // 상판
+    ellipse(table.x, table.y + r * 0.76, r * 0.36, r * 0.12);
     ellipse(table.x, table.y, r, r * 0.52,
       linear(table.x - r, table.y - r * 0.4, table.x + r, table.y + r * 0.4,
         [[0, "#C9915C"], [0.55, "#B27A47"], [1, "#97633A"]]));
@@ -701,19 +878,18 @@
     ctx.strokeStyle = "rgba(255,240,215,.35)";
     ctx.lineWidth = 2;
     ctx.beginPath(); ctx.ellipse(table.x, table.y, r - 14, r * 0.52 - 10, 0, 0, Math.PI * 2); ctx.stroke();
-
-    // 컵 + 접시
     [[-0.44, -0.06], [0.40, 0.12]].forEach(function (pos) {
       const cx = table.x + r * pos[0];
       const cy = table.y + r * pos[1];
       ctx.fillStyle = "rgba(255,255,255,.55)";
-      ellipse(cx, cy + 4, 16, 6);
+      ellipse(cx, cy + 4, 15, 5.4);
       ctx.fillStyle = "#FDF9F2";
-      roundRect(cx - 11, cy - 12, 22, 16, 4); ctx.fill();
+      roundRect(cx - 10, cy - 11, 20, 15, 4); ctx.fill();
       ctx.fillStyle = "#C98A5E";
-      ellipse(cx, cy - 10, 9, 4);
-      ctx.strokeStyle = "#CBB79C"; ctx.lineWidth = 2.4;
-      ctx.beginPath(); ctx.arc(cx + 12, cy - 5, 6, -Math.PI / 2, Math.PI / 2); ctx.stroke();
+      ellipse(cx, cy - 9, 8, 3.6);
+      ctx.strokeStyle = "#CBB79C";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.arc(cx + 11, cy - 4, 5.4, -Math.PI / 2, Math.PI / 2); ctx.stroke();
     });
   }
 
@@ -721,97 +897,174 @@
     ctx.save();
     ctx.translate(plant.x, plant.y);
     ctx.scale(scale, scale);
-    ellipse(0, 10, 28, 9, "rgba(110,80,50,.18)");
-    ctx.fillStyle = linear(-22, -20, 22, 12, [[0, "#D4905E"], [1, "#A9663C"]]);
+    ellipse(0, 9, 26, 8, "rgba(110,80,50,.18)");
+    ctx.fillStyle = linear(-20, -18, 20, 10, [[0, "#D4905E"], [1, "#A9663C"]]);
     ctx.beginPath();
-    ctx.moveTo(-22, -20); ctx.lineTo(22, -20); ctx.lineTo(15, 10); ctx.lineTo(-15, 10); ctx.closePath();
+    ctx.moveTo(-20, -18); ctx.lineTo(20, -18); ctx.lineTo(14, 9); ctx.lineTo(-14, 9); ctx.closePath();
     ctx.fill();
     ctx.fillStyle = "#B0703F";
-    roundRect(-24, -25, 48, 9, 4); ctx.fill();
-    [[-16, -52, -0.5], [0, -66, 0], [16, -52, 0.5], [-9, -80, -0.25], [11, -84, 0.3]].forEach(function (leaf, index) {
+    roundRect(-22, -23, 44, 8, 4); ctx.fill();
+    [[-15, -48, -0.5], [0, -60, 0], [15, -48, 0.5], [-8, -72, -0.25], [10, -76, 0.3]].forEach(function (leaf, index) {
       ctx.save();
       ctx.translate(leaf[0], leaf[1]);
       ctx.rotate(leaf[2]);
       ctx.fillStyle = index % 2 ? "#4C8E62" : "#3C7A50";
-      ctx.beginPath(); ctx.ellipse(0, 0, 12, 25, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(0, 0, 11, 22, 0, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
     });
     ctx.restore();
   }
 
-  function drawLamp(lampOpt) {
-    const lamp = lampOpt || scene.lamp;
+  function drawLamp(lamp) {
     ctx.fillStyle = "#6B5A48";
-    roundRect(lamp.x - 3, lamp.y - 120, 6, 122, 3); ctx.fill();
-    ellipse(lamp.x, lamp.y + 2, 20, 7, "#5C4A38");
+    roundRect(lamp.x - 3, lamp.y - 104, 6, 106, 3); ctx.fill();
+    ellipse(lamp.x, lamp.y + 2, 18, 6, "#5C4A38");
     ctx.fillStyle = "rgba(255,240,200,.95)";
     ctx.beginPath();
-    ctx.moveTo(lamp.x - 26, lamp.y - 118);
-    ctx.lineTo(lamp.x + 26, lamp.y - 118);
-    ctx.lineTo(lamp.x + 16, lamp.y - 148);
-    ctx.lineTo(lamp.x - 16, lamp.y - 148);
+    ctx.moveTo(lamp.x - 24, lamp.y - 102);
+    ctx.lineTo(lamp.x + 24, lamp.y - 102);
+    ctx.lineTo(lamp.x + 15, lamp.y - 128);
+    ctx.lineTo(lamp.x - 15, lamp.y - 128);
     ctx.closePath();
     ctx.fill();
-    const glow = ctx.createRadialGradient(lamp.x, lamp.y - 130, 4, lamp.x, lamp.y - 130, 90);
-    glow.addColorStop(0, "rgba(255,238,190,.35)");
+    const glow = ctx.createRadialGradient(lamp.x, lamp.y - 112, 4, lamp.x, lamp.y - 112, 80);
+    glow.addColorStop(0, "rgba(255,238,190,.32)");
     glow.addColorStop(1, "rgba(255,238,190,0)");
     ctx.fillStyle = glow;
-    ctx.beginPath(); ctx.arc(lamp.x, lamp.y - 130, 90, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(lamp.x, lamp.y - 112, 80, 0, Math.PI * 2); ctx.fill();
   }
 
-  function drawPcDesk() {
-    const desk = scene.pcDesk;
-    ellipse(desk.x + desk.w / 2, desk.y + desk.h + 46, desk.w / 2, 18, "rgba(80,50,30,.20)");
-    ctx.fillStyle = linear(0, desk.y, 0, desk.y + desk.h + 40, [[0, "#7A563C"], [1, "#5A3E2A"]]);
-    roundRect(desk.x, desk.y, desk.w, desk.h, 7); ctx.fill();
-    ctx.fillStyle = "#4E3524";
-    roundRect(desk.x + 22, desk.y + desk.h, 14, 50, 4); ctx.fill();
-    roundRect(desk.x + desk.w - 36, desk.y + desk.h, 14, 50, 4); ctx.fill();
+  function drawCounter(c) {
+    const counter = c.counter;
+    ctx.fillStyle = "rgba(120,84,52,.16)";
+    roundRect(counter.x + 6, counter.y + 22, counter.w, c.floorTop + 6 - counter.y, 6); ctx.fill();
+    ctx.fillStyle = linear(counter.x, counter.y, counter.x, counter.y + counter.h, [[0, "#D8AC7B"], [1, "#BC8C59"]]);
+    roundRect(counter.x, counter.y, counter.w, counter.h, 6); ctx.fill();
+    ctx.fillStyle = linear(0, counter.y + counter.h, 0, c.floorTop + 4, [[0, "#A9764A"], [1, "#8F5F3A"]]);
+    ctx.fillRect(counter.x + 8, counter.y + counter.h, counter.w - 16, Math.max(0, c.floorTop + 4 - counter.y - counter.h));
+    ctx.strokeStyle = "rgba(80,52,30,.22)";
+    ctx.lineWidth = 2;
+    for (let x = counter.x + 52; x < counter.x + counter.w; x += 66) {
+      ctx.beginPath(); ctx.moveTo(x, counter.y + counter.h); ctx.lineTo(x, c.floorTop + 2); ctx.stroke();
+    }
+    for (let i = 0; i < 4; i += 1) {
+      const x = counter.x + 34 + i * 26;
+      ctx.fillStyle = "#FBF7F0";
+      roundRect(x, counter.y - 14, 16, 14, 4); ctx.fill();
+      ctx.strokeStyle = "rgba(140,105,70,.3)";
+      ctx.lineWidth = 1.2;
+      roundRect(x, counter.y - 14, 16, 14, 4); ctx.stroke();
+    }
+    c.seats.counter.forEach(function (seat) { drawStool(seat.x, seat.y - 8); });
+  }
 
-    [0, 1].forEach(function (i) {
-      const mx = desk.x + 40 + i * 126;
-      const my = desk.y - 104;
-      ctx.fillStyle = "#1E2530";
-      roundRect(mx, my, 108, 70, 9); ctx.fill();
-      ctx.fillStyle = i === 0 ? "#152438" : "#1B2A44";
-      roundRect(mx + 6, my + 6, 96, 58, 5); ctx.fill();
-      const colors = ["#6366F1", "#38BDF8", "#34D399", "#FBBF24"];
-      for (let line = 0; line < 5; line++) {
-        ctx.fillStyle = colors[(line + i) % colors.length];
-        ctx.globalAlpha = 0.72;
-        const width = 28 + ((line * 15 + i * 9) % 44);
-        ctx.fillRect(mx + 14, my + 16 + line * 10, width, 3);
-        ctx.globalAlpha = 1;
+  function drawStool(x, y) {
+    ctx.fillStyle = "rgba(90,60,35,.16)";
+    ellipse(x, y + 6, 24, 7);
+    ctx.fillStyle = "#6B4B33";
+    roundRect(x - 4, y - 36, 8, 40, 4); ctx.fill();
+    ellipse(x, y - 40, 26, 10, linear(x - 24, y - 44, x + 24, y - 28, [[0, "#C08B5B"], [1, "#9C6B41"]]));
+    ctx.fillStyle = "rgba(255,255,255,.2)";
+    ellipse(x - 7, y - 43, 10, 3.4);
+  }
+
+  function drawEspresso(machine) {
+    const x = machine.x;
+    const y = machine.y;
+    ctx.save();
+    ctx.shadowColor = "rgba(80,60,40,.3)";
+    ctx.shadowBlur = 12;
+    ctx.shadowOffsetY = 4;
+    ctx.fillStyle = linear(x - 40, y - 84, x + 40, y, [[0, "#EDF1F4"], [0.5, "#C6CED5"], [1, "#9CA6AF"]]);
+    roundRect(x - 40, y - 84, 80, 84, 9); ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = "#8E99A2";
+    roundRect(x - 40, y - 88, 80, 7, 3); ctx.fill();
+    for (let i = 0; i < 3; i += 1) {
+      ctx.fillStyle = "#FDF8F0";
+      roundRect(x - 27 + i * 20, y - 102, 14, 13, 3); ctx.fill();
+    }
+    ctx.fillStyle = "#2C343B";
+    ellipse(x - 20, y - 54, 11, 11, "#2C343B");
+    ctx.strokeStyle = "#E3EAEF"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(x - 20, y - 54); ctx.lineTo(x - 14, y - 60); ctx.stroke();
+    ctx.fillStyle = "#5C666E";
+    roundRect(x + 6, y - 46, 26, 26, 5); ctx.fill();
+    ctx.fillStyle = "#7A4B2A";
+    roundRect(x, y - 14, 20, 6, 3); ctx.fill();
+    ctx.fillStyle = "#D9534F";
+    ellipse(x - 20, y - 74, 3.2, 3.2);
+    for (let i = 0; i < 3; i += 1) {
+      const t = elapsed * 0.8 + i * 1.4;
+      const offset = Math.sin(t) * 6;
+      const height = 22 + ((elapsed * 20 + i * 16) % 30);
+      ctx.strokeStyle = "rgba(255,255,255,.32)";
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(x + 20 + offset * 0.4, y - 22);
+      ctx.quadraticCurveTo(x + 12 + offset, y - 22 - height * 0.5, x + 20 + offset * 1.4, y - 22 - height);
+      ctx.stroke();
+    }
+  }
+
+  function drawShelfUnit(unit) {
+    const u = unit;
+    ellipse(u.x + u.w / 2, u.y + u.h + 6, u.w / 2, 10, "rgba(110,80,50,.16)");
+    ctx.fillStyle = linear(u.x, u.y, u.x, u.y + u.h, [[0, "#A8764C"], [1, "#8A5C38"]]);
+    roundRect(u.x, u.y, u.w, u.h, 7); ctx.fill();
+    ctx.strokeStyle = "rgba(70,45,28,.3)";
+    ctx.lineWidth = 2;
+    roundRect(u.x, u.y, u.w, u.h, 7); ctx.stroke();
+    const rows = u.h > 130 ? 3 : 2;
+    for (let row = 0; row < rows; row += 1) {
+      const y = u.y + u.h - 26 - row * (u.h / rows);
+      ctx.fillStyle = "rgba(60,40,25,.35)";
+      ctx.fillRect(u.x + 7, y, u.w - 14, 3.4);
+      for (let i = 0; i < 4; i += 1) {
+        ctx.fillStyle = ["#C1663F", "#3F7A6B", "#D9B36C", "#7A5B8E"][(i + row) % 4];
+        const bh = 18 + ((i * 7 + row * 5) % 9);
+        ctx.fillRect(u.x + 13 + i * 25, y - bh, 17, bh);
+        ctx.fillStyle = "rgba(255,255,255,.18)";
+        ctx.fillRect(u.x + 13 + i * 25, y - bh, 3.4, bh);
       }
-      ctx.fillStyle = "#39424E";
-      roundRect(mx + 44, my + 70, 18, 16, 3); ctx.fill();
-      roundRect(mx + 28, my + 86, 50, 7, 3); ctx.fill();
-    });
+    }
+  }
 
-    ctx.fillStyle = "#D9DEE4";
-    roundRect(desk.x + 96, desk.y - 14, 124, 14, 3); ctx.fill();
-    ctx.fillStyle = "#B9C1C9";
-    for (let i = 0; i < 10; i++) ctx.fillRect(desk.x + 102 + i * 12, desk.y - 11, 8, 4);
+  function drawSideTable(t) {
+    ellipse(t.x, t.y + 22, 30, 9, "rgba(105,72,44,.18)");
+    ctx.fillStyle = "#6F4E33";
+    roundRect(t.x - 4, t.y, 8, 24, 3); ctx.fill();
+    ellipse(t.x, t.y + 24, 18, 6, "#7C583A");
+    ellipse(t.x, t.y, 34, 17, linear(t.x - 34, t.y - 8, t.x + 34, t.y + 8, [[0, "#D8AC7B"], [1, "#A9764A"]]));
+    ctx.fillStyle = "#E9DFD2";
+    roundRect(t.x - 7, t.y - 26, 14, 20, 4); ctx.fill();
+    ctx.strokeStyle = "#5F8F63";
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(t.x, t.y - 26); ctx.lineTo(t.x - 5, t.y - 38); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(t.x, t.y - 26); ctx.lineTo(t.x + 6, t.y - 36); ctx.stroke();
+    ctx.fillStyle = "#E58A9B";
+    ellipse(t.x - 6, t.y - 40, 5, 4.4);
+    ellipse(t.x + 7, t.y - 38, 4.4, 3.6);
+  }
 
-    ctx.fillStyle = "rgba(30,37,48,.85)";
-    roundRect(desk.x + desk.w - 92, desk.y - 146, 84, 26, 9); ctx.fill();
-    ctx.fillStyle = "#F6E7C8";
-    ctx.font = "700 13px " + FONT;
+  function drawOpenSign(s) {
+    ellipse(s.x, s.y + 26, 30, 7, "rgba(105,72,44,.18)");
+    ctx.strokeStyle = "#7A563C";
+    ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.moveTo(s.x - 20, s.y - 28); ctx.lineTo(s.x - 25, s.y + 26); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(s.x + 20, s.y - 28); ctx.lineTo(s.x + 25, s.y + 26); ctx.stroke();
+    ctx.fillStyle = "#2E3A33";
+    roundRect(s.x - 28, s.y - 52, 56, 38, 5); ctx.fill();
+    ctx.strokeStyle = "#8C6A45";
+    ctx.lineWidth = 3.4;
+    roundRect(s.x - 30, s.y - 54, 60, 42, 7); ctx.stroke();
+    ctx.fillStyle = "#F3E6CE";
+    ctx.font = "800 12px " + FONT;
     ctx.textAlign = "center";
-    ctx.fillText("PC ZONE", desk.x + desk.w - 50, desk.y - 128);
+    ctx.fillText("OPEN", s.x, s.y - 34);
+    ctx.font = "600 8px " + FONT;
+    ctx.fillText("9:00 – 22:00", s.x, s.y - 20);
     ctx.textAlign = "left";
-
-    /* PC 좌석 의자 */
-    scene.seats.pc.forEach(function (seat) {
-      ctx.fillStyle = "rgba(50,40,30,.13)";
-      ellipse(seat.x, seat.y + 4, 30, 8);
-      ctx.fillStyle = "#3F3A56";
-      roundRect(seat.x - 3, seat.y - 26, 6, 28, 3); ctx.fill();
-      roundRect(seat.x - 24, seat.y - 36, 48, 12, 6); ctx.fill();
-      roundRect(seat.x - 22, seat.y - 78, 44, 13, 6); ctx.fill();
-      ctx.fillStyle = "rgba(255,255,255,.12)";
-      roundRect(seat.x - 20, seat.y - 33, 40, 5, 3); ctx.fill();
-    });
   }
 
   /* ─────────────────────────── characters ─────────────────────────── */
@@ -820,8 +1073,6 @@
     if (!member || !window.Characters) return;
     const presence = presenceOf(c.id);
     const status = presence ? presence.status : "idle";
-    const offline = presence && presence.presence_state === "pc_offline";
-    const standby = presence && presence.presence_state === "api_standby";
     const box = boxOf(c.id);
 
     const walk = c.moving ? Math.abs(Math.sin(elapsed * 9 + c.phase)) * 5 : 0;
@@ -833,9 +1084,7 @@
     const y = c.y - bob - lift;
     const blink = Math.sin(elapsed * 1.3 + c.phase * 3) > 0.96 ? 0.15 : 1;
     const lean = c.moving ? (c.facing > 0 ? 0.07 : -0.07) : 0;
-    const sitting = c.id === "codex" && scene && scene.seats.pc.some(function (spot) {
-      return Math.abs(c.x - spot.x) < 46 && Math.abs(c.y - spot.y) < 34;
-    });
+    const seated = c.floor === "office" && !c.crossing && stationAt(x, c.y);
 
     ctx.save();
     ctx.globalAlpha = c.dim;
@@ -847,57 +1096,67 @@
     ctx.restore();
 
     window.Characters.draw(ctx, c.id, x, y, {
-      blink, lean, float: floating, t: elapsed, sitting
+      blink, lean, float: floating, t: elapsed, sitting: seated
     });
 
     /* 상태 소품 — 커피 */
-    if (status === "coffee" && !offline && !standby) {
-      const cupX = x + box.w / 2 - 10;
+    if (status === "coffee") {
+      const cupX = x + box.w / 2 - 12;
       const cupY = y - box.h * 0.50;
       ctx.fillStyle = "#FDF9F2";
-      roundRect(cupX, cupY, 22, 20, 5); ctx.fill();
+      roundRect(cupX, cupY, 20, 18, 5); ctx.fill();
       ctx.fillStyle = "#C98A5E";
-      ellipse(cupX + 11, cupY + 2, 9, 4);
-      ctx.strokeStyle = "#CBB79C"; ctx.lineWidth = 2.4;
-      ctx.beginPath(); ctx.arc(cupX + 23, cupY + 10, 6, -Math.PI / 2, Math.PI / 2); ctx.stroke();
+      ellipse(cupX + 10, cupY + 2, 8, 3.6);
       ctx.strokeStyle = "rgba(255,255,255,.75)";
-      ctx.lineWidth = 2.2;
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(cupX + 11, cupY - 4);
-      ctx.quadraticCurveTo(cupX + 17, cupY - 14, cupX + 8, cupY - 22);
+      ctx.moveTo(cupX + 10, cupY - 4);
+      ctx.quadraticCurveTo(cupX + 16, cupY - 13, cupX + 7, cupY - 20);
       ctx.stroke();
     }
     /* 상태 소품 — 잠 */
-    if (status === "resting" && !offline) {
-      const rise = (elapsed * 18) % 24;
-      ctx.fillStyle = "rgba(255,255,255,.85)";
-      ctx.font = "700 18px " + FONT;
+    if (status === "resting") {
+      const rise = (elapsed * 18) % 22;
+      ctx.fillStyle = "rgba(20,40,60,.5)";
+      ctx.font = "700 17px " + FONT;
       ctx.fillText("z", x + box.w * 0.34, y - box.h - 6 - rise);
-      ctx.font = "700 12px " + FONT;
-      ctx.fillText("z", x + box.w * 0.34 + 15, y - box.h - 22 - rise * 0.7);
+      ctx.font = "700 11px " + FONT;
+      ctx.fillText("z", x + box.w * 0.34 + 14, y - box.h - 20 - rise * 0.7);
     }
-    if (standby || offline) {
-      ctx.strokeStyle = standby ? "rgba(96,165,250,.85)" : "rgba(140,158,175,.7)";
-      ctx.lineWidth = 2.2;
-      ctx.setLineDash([5, 7]);
-      roundRect(x - box.w / 2 - 7, y - box.h - 6, box.w + 14, box.h + 10, 30);
-      ctx.stroke();
-      ctx.setLineDash([]);
+    /* 상태 소품 — 생각 */
+    if (status === "thinking") {
+      const t = (elapsed * 0.9) % 1;
+      [0, 1, 2].forEach(function (i) {
+        ctx.globalAlpha = c.dim * (0.25 + 0.55 * Math.sin(Math.PI * Math.min(1, Math.max(0, t + i * 0.2))));
+        ctx.fillStyle = "#64809B";
+        ellipse(x + box.w * 0.30 + i * 10, y - box.h - 14 - i * 4, 3.6 - i * 0.6, 3.6 - i * 0.6);
+      });
+      ctx.globalAlpha = c.dim;
     }
     ctx.restore();
   }
 
+  function stationAt(x, y) {
+    if (!scene) return false;
+    return scene.office.stations.some(function (st) {
+      return Math.abs(x - st.x) < 40 && Math.abs(y - st.y) < 20;
+    });
+  }
+
   function bubbleText(presence) {
     if (!presence) return null;
+    if (presence.online) {
+      if (presence.mood_text) return presence.mood_text;
+      if (presence.status === "coffee") return "커피 한 잔";
+      if (presence.status === "resting") return "잠깐 쉬는 중";
+      if (presence.status === "thinking") return "생각 중…";
+      if (presence.status === "working") return "작업 중";
+      if (presence.status === "chatting") return "이야기 중";
+      return "출근";
+    }
     if (presence.presence_state === "pc_offline") return "PC 꺼짐";
-    if (presence.presence_state === "api_standby") return "API 대기";
     if (presence.mood_text) return presence.mood_text;
-    if (presence.status === "coffee") return "커피 한 잔";
-    if (presence.status === "resting") return "잠깐 쉬는 중";
-    if (presence.status === "thinking") return "생각 중…";
-    if (presence.status === "working") return "작업 중";
-    if (presence.status === "chatting") return "이야기 중";
-    return null;
+    return "카페에서 대기";
   }
 
   function drawBubble(c, allowed) {
@@ -907,8 +1166,8 @@
     const text = bubbleText(presence);
     if (!text) return;
 
-    ctx.font = "700 14px " + FONT;
-    const maxWidth = 190;
+    ctx.font = "700 13px " + FONT;
+    const maxWidth = 176;
     const words = String(text).split(" ");
     const lines = [];
     let line = "";
@@ -919,8 +1178,8 @@
     });
     if (line) lines.push(line);
 
-    const lineHeight = 19;
-    const padding = 11;
+    const lineHeight = 17;
+    const padding = 10;
     let width = 0;
     lines.forEach((l) => { width = Math.max(width, ctx.measureText(l).width); });
     width += padding * 2;
@@ -932,91 +1191,174 @@
     bx = clamp(bx, 8, W - width - 8);
     by = Math.max(8, by);
 
-    const color = presence.presence_state === "pc_offline" ? "#94A3B8"
-      : presence.presence_state === "api_standby" ? "#3B82F6" : member.color;
+    const color = presence.online ? member.color
+      : presence.presence_state === "pc_offline" ? "#94A3B8" : "#B08A5E";
 
     ctx.save();
-    ctx.shadowColor = "rgba(60,40,20,.18)";
-    ctx.shadowBlur = 10;
-    ctx.shadowOffsetY = 4;
+    ctx.shadowColor = "rgba(30,45,65,.18)";
+    ctx.shadowBlur = 9;
+    ctx.shadowOffsetY = 3;
     ctx.fillStyle = "rgba(255,255,255,.97)";
-    roundRect(bx, by, width, height, 14); ctx.fill();
+    roundRect(bx, by, width, height, 12); ctx.fill();
     ctx.restore();
 
     ctx.strokeStyle = color;
-    ctx.lineWidth = 1.8;
-    ctx.globalAlpha = 0.6;
-    roundRect(bx, by, width, height, 14); ctx.stroke();
+    ctx.lineWidth = 1.6;
+    ctx.globalAlpha = 0.65;
+    roundRect(bx, by, width, height, 12); ctx.stroke();
     ctx.globalAlpha = 1;
 
     ctx.fillStyle = "rgba(255,255,255,.97)";
     ctx.beginPath();
-    ctx.moveTo(clamp(c.x - 7, bx + 10, bx + width - 22), by + height - 1);
-    ctx.lineTo(clamp(c.x + 7, bx + 26, bx + width - 6), by + height - 1);
-    ctx.lineTo(c.x + 1, by + height + 10);
+    ctx.moveTo(clamp(c.x - 6, bx + 9, bx + width - 20), by + height - 1);
+    ctx.lineTo(clamp(c.x + 6, bx + 24, bx + width - 6), by + height - 1);
+    ctx.lineTo(c.x + 1, by + height + 9);
     ctx.closePath();
     ctx.fill();
 
     ctx.fillStyle = "#2B3A47";
-    ctx.font = "700 14px " + FONT;
+    ctx.font = "700 13px " + FONT;
     ctx.textAlign = "center";
-    lines.forEach((l, index) => ctx.fillText(l, bx + width / 2, by + padding + 12 + index * lineHeight));
+    lines.forEach((l, index) => ctx.fillText(l, bx + width / 2, by + padding + 11 + index * lineHeight));
     ctx.textAlign = "left";
+  }
+
+  /* ─────────────────────────── 배지 ─────────────────────────── */
+  function drawFloorBadge(x, y, key, title, hint, count, palette) {
+    const label = key + " " + title + " · " + hint + " " + count + "명";
+    ctx.font = "800 12.5px " + FONT;
+    const textWidth = ctx.measureText(label).width;
+    const width = textWidth + 28;
+    const height = 27;
+
+    ctx.save();
+    ctx.shadowColor = "rgba(20,32,45,.28)";
+    ctx.shadowBlur = 12;
+    ctx.shadowOffsetY = 3;
+    ctx.fillStyle = palette.bg;
+    roundRect(x, y, width, height, 13.5); ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = palette.border;
+    ctx.lineWidth = 1.4;
+    roundRect(x, y, width, height, 13.5); ctx.stroke();
+
+    // 층 숫자 배지
+    ctx.fillStyle = palette.tag;
+    roundRect(x + 5, y + 5, 26, height - 10, 8); ctx.fill();
+    ctx.fillStyle = palette.tagInk;
+    ctx.font = "900 11px " + FONT;
+    ctx.textAlign = "center";
+    ctx.fillText(key, x + 18, y + height - 9.5);
+    ctx.textAlign = "left";
+
+    ctx.fillStyle = palette.ink;
+    ctx.font = "800 12.5px " + FONT;
+    ctx.fillText(title + " · " + hint + " ", x + 38, y + height - 9.5);
+    const headWidth = ctx.measureText(title + " · " + hint + " ").width;
+    ctx.fillStyle = palette.count;
+    ctx.fillText(count + "명", x + 38 + headWidth, y + height - 9.5);
+    return width;
+  }
+
+  function drawBadges() {
+    const office = scene.office;
+    const cafe = scene.cafe;
+    const onlineCount = (State.cafeteria || []).filter((m) => m.online).length;
+    const awayCount = window.MEMBERS.length - onlineCount;
+
+    drawOfficeBadge(16, office.wallH - 44, onlineCount);
+    drawFloorBadge(16, cafe.wallH > 0 ? cafe.floorTop - 72 : cafe.top + 12, "1F", "카페테리아", "대기", awayCount, {
+      bg: "rgba(70,44,26,.90)", border: "rgba(255,244,228,.55)", tag: "#F6E7CE", tagInk: "#5A3A22",
+      ink: "#FFF7EC", count: "#FCD34D"
+    });
+
+    // 벽에 큰 층 표시
+    ctx.save();
+    ctx.globalAlpha = 0.08;
+    ctx.fillStyle = "#12202E";
+    ctx.font = "900 96px " + FONT;
+    ctx.textAlign = "right";
+    ctx.fillText("2F", W - 24, office.wallH - 26);
+    ctx.fillStyle = "#3B2415";
+    ctx.fillText("1F", W - 24, cafe.floorTop - 30);
+    ctx.restore();
+    ctx.textAlign = "left";
+  }
+
+  function drawOfficeBadge(x, y, count) {
+    drawFloorBadge(x, Math.max(46, y), "2F", "사무실", "출근", count, {
+      bg: "rgba(18,32,46,.90)", border: "rgba(255,255,255,.45)", tag: "#38BDF8", tagInk: "#062033",
+      ink: "#F4FAFF", count: "#7DD3FC"
+    });
   }
 
   /* ─────────────────────────── frame ─────────────────────────── */
   function draw() {
     ctx.setTransform(viewScale, 0, 0, viewScale, 0, 0);
     ctx.clearRect(0, 0, W, H);
-    drawWall();
-    drawFloor();
-    drawRug();
-    if (scene.rug2) drawRug(scene.rug2);
-    drawWindow();
-    drawBoard();
-    drawShelf();
-    drawShelfUnit();
-    drawCounter();
-    drawEspresso();
-    drawCoatRack();
-    drawPlant(scene.plantC, 0.7);
-    drawSofa();
-    drawLamp();
-    if (scene.lamp2) drawLamp(scene.lamp2);
-    drawSideTable();
-    if (scene.tableC) drawTable(scene.tableC);
-    drawTable(scene.tableA);
-    drawTable(scene.tableB);
-    drawSign();
-    if (scene.shelfUnit2) drawShelfUnit(scene.shelfUnit2);
-    if (scene.plantD) drawPlant(scene.plantD, 0.85);
-    if (scene.plantE) drawPlant(scene.plantE, 0.95);
-    if (scene.plantF) drawPlant(scene.plantF, 1.0);
-    drawPcDesk();
-    drawPlant(scene.plantA, 0.9);
-    drawPlant(scene.plantB, 1.15);
 
+    const office = scene.office;
+    const cafe = scene.cafe;
+
+    /* 2층 사무실 */
+    drawOfficeWall(office);
+    drawOfficeFloor(office);
+    office.stations.forEach(drawStation);
+    drawMeetingSpot(office.meeting);
+    drawCooler(office.cooler);
+    drawPlant(office.plantA, 0.8);
+    drawPlant(office.plantB, 0.55);
+
+    /* 층 경계 · 계단 */
+    drawDivider();
+
+    /* 1층 카페테리아 */
+    drawCafeWall(cafe);
+    drawCafeFloor(cafe);
+    drawRug(cafe.rug);
+    drawShelfUnit(cafe.shelfUnit);
+    drawSideTable(cafe.sideTable);
+    drawSofa(cafe.sofa);
+    drawLamp(cafe.lamp);
+    drawTable(cafe.tableA);
+    drawTable(cafe.tableB);
+    drawCounter(cafe);
+    drawEspresso(cafe.machine);
+    drawOpenSign(cafe.sign);
+    drawPlant(cafe.plantC, 0.7);
+    drawPlant(cafe.plantA, 0.85);
+    drawPlant(cafe.plantB, 1.0);
+
+    /* 캐릭터 */
     const sorted = chars.slice().sort((a, b) => a.y - b.y);
     sorted.forEach(drawCharacter);
 
+    /* 말풍선 — 출근자는 최근 한마디를 돌아가며, 대기자는 한 명씩 */
     const allowed = new Set();
-    const onlineWithMood = [];
+    const officeTalking = [];
+    const cafeTalking = [];
     chars.forEach(function (c) {
       const presence = presenceOf(c.id);
       if (!presence) return;
-      if (presence.presence_state !== "online") { allowed.add(c.id); return; }
-      if (presence.mood_text) onlineWithMood.push(c.id);
+      if (presence.online) { if (presence.mood_text) officeTalking.push(c.id); }
+      else if (presence.mood_text || presence.presence_state === "pc_offline") cafeTalking.push(c.id);
     });
-    const offset = onlineWithMood.length ? Math.floor(elapsed / 9) % onlineWithMood.length : 0;
-    for (let i = 0; i < Math.min(3, onlineWithMood.length); i++) {
-      allowed.add(onlineWithMood[(offset + i) % onlineWithMood.length]);
+    const offset = officeTalking.length ? Math.floor(elapsed / 9) % officeTalking.length : 0;
+    for (let i = 0; i < Math.min(2, officeTalking.length); i += 1) {
+      allowed.add(officeTalking[(offset + i) % officeTalking.length]);
+    }
+    const cafeOffset = cafeTalking.length ? Math.floor(elapsed / 7) % cafeTalking.length : 0;
+    for (let i = 0; i < Math.min(2, cafeTalking.length); i += 1) {
+      allowed.add(cafeTalking[(cafeOffset + i) % cafeTalking.length]);
     }
     sorted.forEach((c) => drawBubble(c, allowed));
 
+    drawBadges();
+
     // 가장자리 비네팅
-    const vignette = ctx.createRadialGradient(W / 2, H * 0.42, H * 0.24, W / 2, H * 0.55, H * 0.95);
-    vignette.addColorStop(0, "rgba(90,60,30,0)");
-    vignette.addColorStop(1, "rgba(90,60,30,.16)");
+    const vignette = ctx.createRadialGradient(W / 2, H * 0.42, H * 0.26, W / 2, H * 0.55, H * 0.96);
+    vignette.addColorStop(0, "rgba(40,55,72,0)");
+    vignette.addColorStop(1, "rgba(40,55,72,.16)");
     ctx.fillStyle = vignette;
     ctx.fillRect(0, 0, W, H);
   }
@@ -1046,9 +1388,13 @@
     /* 패널이 보이기 전에는 캔버스 크기를 알 수 없어, 처음 보일 때 자리를 배정한다 */
     if (!spawned && visible) { spawn(); return; }
     chars.forEach(function (c) {
+      const band = c.floor === "office"
+        ? { top: scene.office.floorTop + 40, bottom: scene.office.floorBottom - 6 }
+        : { top: scene.cafe.floorTop + 40, bottom: scene.cafe.floorBottom - 6 };
       c.x = clamp(c.x, 50, W - 50);
-      c.y = clamp(c.y, scene.wallH + 60, H - 30);
+      c.y = clamp(c.y, band.top, band.bottom);
       c.tx = null; c.ty = null;
+      c.home = null;
     });
   }
 
@@ -1058,11 +1404,12 @@
     if (!holder) return;
     holder.innerHTML = window.MEMBERS.map(function (member) {
       const presence = presenceOf(member.id);
-      const standby = presence && presence.presence_state === "api_standby";
-      const offline = presence && presence.presence_state === "pc_offline";
-      const stateText = offline ? "PC 꺼짐" : standby ? "API 대기"
-        : (presence && presence.online ? (window.STATUS_LABEL[presence.status] || "온라인") : "오프라인");
-      return '<button type="button" class="legend-chip' + (standby ? " is-standby" : "") + (offline ? " is-off" : "") +
+      const online = !!(presence && presence.online);
+      const pcOff = !!(presence && presence.presence_state === "pc_offline");
+      const stateText = online
+        ? (presence.mood_text || window.STATUS_LABEL[presence.status] || "출근")
+        : pcOff ? "PC 꺼짐" : "미출근";
+      return '<button type="button" class="legend-chip' + (online ? "" : " is-off") +
         '" data-member="' + member.id + '" style="--c:' + member.color + '">' +
         window.Faces.img(member.id, 34, "legend-face") + U.escapeHtml(member.name) +
         '<span class="st">' + U.escapeHtml(stateText) + "</span></button>";
@@ -1072,11 +1419,10 @@
   function updateHud() {
     const list = State.cafeteria || [];
     const online = list.filter((m) => m.online).length;
-    const pc = list.filter((m) => m.presence_state === "pc_offline").length;
-    const api = list.filter((m) => m.presence_state === "api_standby").length;
+    const away = list.length - online;
     const badge = document.getElementById("cafe-online");
     if (badge) {
-      badge.textContent = online + "명 활동 중" + (api ? " · API 대기 " + api : "") + (pc ? " · PC 꺼짐 " + pc : "");
+      badge.textContent = "2F 출근 " + online + "명 · 1F 대기 " + away + "명";
     }
     const cafeBadge = document.getElementById("cafe-badge");
     if (cafeBadge) {
@@ -1107,8 +1453,6 @@
       let bestDistance = 1e9;
       chars.forEach(function (c) {
         const box = boxOf(c.id);
-        const cx = c.x;
-        const cy = c.y - box.h * 0.5;
         const dx = (c.x - x) / (box.w * 0.72);
         const dy = ((c.y - box.h * 0.5) - y) / (box.h * 0.62);
         const distance = Math.sqrt(dx * dx + dy * dy);

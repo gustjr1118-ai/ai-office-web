@@ -2,7 +2,7 @@
 (function () {
   const State = window.OfficeState;
   const Api = window.OfficeApi;
-  const { $, escapeHtml, cleanTopic, fmtTime, toast, memberOf } = window.U;
+  const { $, escapeHtml, cleanTopic, fmtTime, toast, memberOf, presenceOf, presenceClass } = window.U;
 
   let demoTimers = [];
   let lastPendingSig = "";
@@ -15,18 +15,6 @@
     return date.getFullYear() + "년 " + (date.getMonth() + 1) + "월 " + date.getDate() + "일 " + days[date.getDay()] + "요일";
   }
 
-  function presenceOf(id) {
-    return State.cafeteria.find(function (m) { return m.id === id; }) || null;
-  }
-
-  function presenceClass(id) {
-    const presence = presenceOf(id);
-    if (!presence) return "is-online";
-    if (presence.presence_state === "pc_offline") return "is-pc";
-    if (presence.presence_state === "api_standby") return "is-api";
-    return presence.online ? "is-online" : "";
-  }
-
   function avatarBg(member) {
     const bg = member.avatarBg || member.color;
     return bg.indexOf("gradient") >= 0 ? bg : bg;
@@ -35,7 +23,7 @@
   function avatarHtml(member, extraClass) {
     return '<div class="av ' + (extraClass || "") + '">' +
       window.Faces.img(member.id, 88) +
-      '<span class="presence ' + presenceClass(member.id) + '"></span></div>';
+      '<span class="presence ' + presenceClass(presenceOf(member.id)) + '"></span></div>';
   }
 
   function bubbleHtml(text, opts) {
@@ -125,7 +113,9 @@
             '<div class="typing-text">' + escapeHtml(member.name) + " 답변 작성 중</div></div></div>";
         } else {
           html += '<div class="relay-pill"><span>⏳ ' + escapeHtml(member.name) + " · " +
-            (presenceOf(item.source).presence_state === "pc_offline" ? "PC가 꺼져 있어 대기 중" : "API 대기 중") + "</span></div>";
+            (presenceOf(item.source).presence_state === "pc_offline"
+              ? "PC가 꺼져 있어 1층에서 대기 중"
+              : "1층 카페테리아에서 대기 중") + "</span></div>";
         }
         lastAgent = null;
       }
@@ -177,13 +167,12 @@
         const order = { muse: 0, pickle: 1 };
         return (order[a.id] === undefined ? 9 : order[a.id]) - (order[b.id] === undefined ? 9 : order[b.id]);
       });
-    const api = window.MEMBERS.filter(function (m) { return m.tier === "api"; });
     const local = window.MEMBERS.filter(function (m) { return m.tier === "local_pc"; });
 
     const chip = function (member) {
       const on = participants.indexOf(member.id) >= 0;
       const local_class = member.tier === "local_pc" ? " local" : "";
-      const label = member.id === "dot" ? "@DOT" : member.id === "gemini" ? "@Gemini" : member.id === "chatgpt" ? "@ChatGPT" :
+      const label = member.id === "dot" ? "@DOT" :
         member.id === "codex" ? "@CODEX" : member.id === "antigravity" ? "@Antigravity" : "@" + member.name;
       const icon = member.tier === "local_pc" ? '<span class="emoji">💻</span>' : "";
       return '<button type="button" class="mention' + local_class + (on ? " is-on" : "") + '" data-mention="' + member.id + '">' +
@@ -192,7 +181,6 @@
 
     let html = '<button type="button" class="mention main" data-action="call-pickle">✨ 피클 부르기</button>';
     cloud.forEach(function (m) { html += chip(m); });
-    api.forEach(function (m) { html += chip(m); });
     local.forEach(function (m) { html += chip(m); });
     html += '<button type="button" class="mention all" data-action="select-all">@전체</button>';
     bar.innerHTML = html;
@@ -286,17 +274,8 @@
     keyring: [
       "카피는 이렇게 가요 — '회의록, 5분이면 끝'.\n숫자를 앞에 두고 두 번째 줄은 결론부터. 표지에는 한 줄만 남깁니다."
     ],
-    hark: [
-      "근거 확인했습니다. 무료 플랜 조건이 바뀐 툴이 2개라 비교표는 12/14 기준으로 갱신할게요.\n본문에 '확인일'을 꼭 적어 두겠습니다."
-    ],
     dot: [
       "지난 30일 저장률로 보면 '자동화'가 '툴 비교'보다 1.8배 잘 읽혔습니다.\n자동화를 앞에 두는 배치를 추천합니다."
-    ],
-    chatgpt: [
-      "감사 관점에서 한 가지 — 가격·조건이 들어가는 카드에는 확인일과 출처를 반드시 넣읍시다.\n틀린 숫자 하나가 계정 신뢰를 깎습니다."
-    ],
-    gemini: [
-      "이미지·영상 자료 3건을 찾았습니다. 라이선스가 명확한 것만 골라 링크와 함께 정리해 둘게요."
     ],
     codex: [
       "카드 이미지 10장을 한 번에 뽑는 스크립트를 돌려 뒀어요.\n결과물은 downloads/cards 폴더에 있고, 30분 걸렸습니다."
@@ -521,7 +500,7 @@
         State.savePrefs();
         updateMentionStates();
         renderParticipantHint();
-        toast("9명 전체를 회의에 부릅니다");
+        toast("6명 전체를 회의에 부릅니다");
         return;
       }
       const member = memberOf(button.dataset.mention);

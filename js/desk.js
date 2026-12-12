@@ -2,32 +2,15 @@
 (function () {
   const State = window.OfficeState;
   const Api = window.OfficeApi;
-  const { $, escapeHtml, fmtTime, toast, memberOf } = window.U;
+  const { $, escapeHtml, fmtTime, toast, memberOf, presenceOf, presenceClass, presenceText } = window.U;
 
   const TIER_ORDER = [
-    { key: "cloud", label: "상시 비서", hint: "항상 대기" },
-    { key: "api", label: "API 연동", hint: "브리지·폴링" },
+    { key: "cloud", label: "상시 비서", hint: "항상 출근" },
     { key: "local_pc", label: "PC 로컬", hint: "PC가 켜져 있을 때" }
   ];
 
-  function presenceOf(id) {
-    return State.cafeteria.find(function (m) { return m.id === id; }) || null;
-  }
-
-  function presenceClass(id) {
-    const presence = presenceOf(id);
-    if (!presence) return "is-online";
-    if (presence.presence_state === "pc_offline") return "is-pc";
-    if (presence.presence_state === "api_standby") return "is-api";
-    return presence.online ? "is-online" : "";
-  }
-
-  function presenceText(id) {
-    const presence = presenceOf(id);
-    if (!presence) return "대기";
-    if (presence.presence_state === "pc_offline") return "PC 꺼짐";
-    if (presence.presence_state === "api_standby") return "API 대기";
-    return presence.online ? (window.STATUS_LABEL[presence.status] || "온라인") : "오프라인";
+  function presenceLabel(id) {
+    return presenceText(presenceOf(id));
   }
 
   function renderMembers() {
@@ -41,8 +24,8 @@
         '<div class="desk-member-grid">' + members.map(function (member) {
           return '<button type="button" class="desk-member' + (member.id === target ? " is-active" : "") + '" data-member="' + member.id + '">' +
             '<span class="dm-av">' + window.Faces.img(member.id, 62) + "</span>" +
-            '<span class="dm-text"><b>' + escapeHtml(member.name) + "</b><span>" + escapeHtml(member.title) + " · " + escapeHtml(presenceText(member.id)) + "</span></span>" +
-            '<i class="dm-dot ' + presenceClass(member.id) + '"></i>' +
+            '<span class="dm-text"><b>' + escapeHtml(member.name) + "</b><span>" + escapeHtml(member.title) + " · " + escapeHtml(presenceLabel(member.id)) + "</span></span>" +
+            '<i class="dm-dot ' + presenceClass(presenceOf(member.id)) + '"></i>' +
             "</button>";
         }).join("") + "</div></div>";
     }).join("");
@@ -51,7 +34,7 @@
 
   function updateTargetLabel() {
     const member = memberOf(State.prefs.deskTarget || "muse");
-    if (member) $("#desk-target").textContent = "대상: " + member.name + " · " + presenceText(member.id);
+    if (member) $("#desk-target").textContent = "대상: " + member.name + " · " + presenceLabel(member.id);
   }
 
   function selectMember(id) {

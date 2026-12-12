@@ -7,13 +7,13 @@
   const { $, escapeHtml, toast, memberOf } = U;
 
   const TITLES = { chat: "OFFICE CHAT", desk: "비서실 지시", cafe: "카페테리아" };
-  const TIER_LABEL = { cloud: "상시", api: "API 연동", local_pc: "PC 로컬" };
+  const TIER_LABEL = { cloud: "상시", local_pc: "PC 로컬" };
   let timers = [];
 
   /* ─────────────────────────── 헤더 ─────────────────────────── */
   function renderCluster() {
     const holder = $("#cluster");
-    const picks = ["pickle", "muse", "hark"];
+    const picks = ["pickle", "muse", "keyring"];
     holder.innerHTML = picks.map(function (id) {
       const member = memberOf(id);
       return '<span class="cv" title="' + escapeHtml(member.name) + '">' +
@@ -75,11 +75,10 @@
   function openMemberSheet(id) {
     const member = memberOf(id);
     if (!member) return;
-    const presence = State.cafeteria.find(function (m) { return m.id === id; }) || null;
-    const stateText = !presence ? "—"
-      : presence.presence_state === "pc_offline" ? "PC 꺼짐"
-      : presence.presence_state === "api_standby" ? "API 대기"
-      : presence.online ? (window.STATUS_LABEL[presence.status] || "온라인") : "오프라인";
+    const presence = U.presenceOf(id);
+    const stateText = presence
+      ? U.presenceText(presence) + (presence.online ? " · 2F 사무실" : " · 1F 카페테리아 대기")
+      : "—";
 
     $("#sheet-avatar").innerHTML = window.Faces.img(member.id, 92);
     $("#sheet-avatar").style.background = "#F4F8FC";

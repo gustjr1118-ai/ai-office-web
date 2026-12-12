@@ -43,6 +43,29 @@
     return "--c:" + member.color;
   }
 
+  /* 카페테리아 상태 — 2F 사무실(출근) / 1F 카페테리아(대기) */
+  function presenceOf(id) {
+    return (State.cafeteria || []).find(function (m) { return m.id === id; }) || null;
+  }
+
+  function presenceText(presence) {
+    if (!presence) return "—";
+    if (presence.online) return window.STATUS_LABEL[presence.status] || "출근";
+    if (presence.presence_state === "pc_offline") return "PC 꺼짐";
+    return "미출근";
+  }
+
+  function presenceClass(presence) {
+    if (!presence) return "is-online";
+    if (presence.online) return "is-online";
+    if (presence.presence_state === "pc_offline") return "is-pc";
+    return "is-off";
+  }
+
+  function floorOf(presence) {
+    return presence && presence.online ? "office" : "cafe";
+  }
+
   /* ───────────────────────── 상태 ───────────────────────── */
   const PREFS_KEY = "ai_office_prefs";
   const defaults = {
@@ -152,7 +175,7 @@
   }
 
   function demoItems() {
-    const participants = ["pickle", "muse", "keyring", "hark", "dot"];
+    const participants = ["pickle", "muse", "keyring", "dot"];
     const meetingTopic = "12월 AI-DESK 카드뉴스 10편 라인업 짜줘";
     const item = (id, fields) => Object.assign({
       id: id,
@@ -201,9 +224,9 @@
         reply: "① 회의록, 5분이면 끝\n② 복붙 3초, 보고서 완성\n③ 툴 12개, 하나만 쓰세요\n숫자를 앞에 두니 훨씬 잘 읽힙니다."
       }),
       item(6, {
-        author: "user", source: "hark", topic: "무료 플랜 바뀐 툴만 표로 정리해줘",
-        message: "무료 플랜 바뀐 툴만 표로 정리해줘",
-        reply: "확인했어요. 3개 중 2개가 무료 조건이 바뀌었습니다(월 50회 → 20회).\n비교표는 12/14 기준으로 갱신해서 올리고, 본문에 '조건 확인일'을 꼭 적어 둘게요."
+        author: "user", source: "keyring", topic: "이번 주 카드뉴스 제목만 5개 뽑아줘",
+        message: "이번 주 카드뉴스 제목만 5개 뽑아줘",
+        reply: "① 회의록, 5분이면 끝\n② 복붙 3초, 보고서 완성\n③ 툴 12개, 하나만 쓰세요\n④ 자동화는 한 번만\n⑤ 연말 정산, 30분 컷"
       }),
       item(7, {
         author: "user", source: "codex", topic: "카드 이미지 10장 한 번에 뽑아줘",
@@ -223,20 +246,19 @@
     const rows = [
       ["pickle", "coffee", "썸네일 2종 뽑는 중", "online"],
       ["muse", "chatting", "12월 라인업 정리 중", "online"],
-      ["hark", "thinking", "무료 플랜 확인 중", "online"],
-      ["keyring", "idle", "카피 줄이는 중", "online"],
-      ["dot", "resting", "숫자 훑는 중", "online"],
-      ["chatgpt", "chatting", "감사 체크 중", "online"],
-      ["gemini", "api_standby", "필요할 때 부르세요", "api_standby"],
-      ["codex", "working", "카드 이미지 뽑는 중", "online"],
+      ["keyring", "working", "카피 줄이는 중", "online"],
+      ["dot", "thinking", "숫자 훑는 중", "online"],
+      ["codex", "idle", "저녁에 PC 켤게요", "offline"],
       ["antigravity", "pc_offline", "PC를 켜면 들어옵니다", "pc_offline"]
     ];
     return rows.map(function (row) {
       const member = window.MEMBER_MAP[row[0]];
+      const online = row[3] === "online";
       return {
         id: member.id, name: member.name, alias: member.alias, initial: member.initial,
         color: member.color, role: member.role, tagline: member.tagline,
-        tier: member.tier, presence_state: row[3], online: row[3] === "online",
+        tier: member.tier, presence_state: row[3], online: online,
+        floor: online ? "2F" : "1F",
         status: row[1], mood_text: row[2],
         last_seen: new Date().toISOString(), seconds_since: 4
       };
@@ -248,6 +270,8 @@
   window.DemoData = { items: demoItems, cafeteria: demoCafeteria };
   window.U = {
     $: $, $$: $$, escapeHtml: escapeHtml, cleanTopic: cleanTopic, fmtTime: fmtTime,
-    toast: toast, memberOf: memberOf, memberStyle: memberStyle
+    toast: toast, memberOf: memberOf, memberStyle: memberStyle,
+    presenceOf: presenceOf, presenceText: presenceText, presenceClass: presenceClass,
+    floorOf: floorOf
   };
 })();
