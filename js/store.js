@@ -70,7 +70,7 @@
   const PREFS_KEY = "ai_office_prefs";
   const defaults = {
     tab: "chat",
-    chatMode: "meeting",
+    chatMode: "single",
     turns: 4,
     participants: ["pickle", "muse"],
     tidy: false,
