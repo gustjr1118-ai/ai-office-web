@@ -16,8 +16,8 @@
     const picks = ["pickle", "muse", "hark"];
     holder.innerHTML = picks.map(function (id) {
       const member = memberOf(id);
-      return '<span class="cv" style="background:' + (member.avatarBg || member.color) + '">' +
-        escapeHtml(member.initial) + "</span>";
+      return '<span class="cv" title="' + escapeHtml(member.name) + '">' +
+        window.Faces.img(id, 60) + "</span>";
     }).join("");
   }
 
@@ -81,8 +81,8 @@
       : presence.presence_state === "api_standby" ? "API 대기"
       : presence.online ? (window.STATUS_LABEL[presence.status] || "온라인") : "오프라인";
 
-    $("#sheet-avatar").textContent = member.initial;
-    $("#sheet-avatar").style.background = member.avatarBg || member.color;
+    $("#sheet-avatar").innerHTML = window.Faces.img(member.id, 92);
+    $("#sheet-avatar").style.background = "#F4F8FC";
     $("#sheet-name").textContent = member.name;
     $("#sheet-role").textContent = member.role;
     $("#sheet-tier").textContent = TIER_LABEL[member.tier] || "상시";

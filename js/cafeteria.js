@@ -9,15 +9,15 @@
   let H = 760;
   let viewScale = 1;
   let running = false;
+  let spawned = false;
   let lastFrame = 0;
   let elapsed = 0;
   let scene = null;
   const chars = [];
 
   const SPEED = 120;
-  const BODY_W = 64;
-  const BODY_H = 86;
-  const HEAD_R = 38;
+  const FONT = "'Pretendard Variable', 'Pretendard', 'Noto Sans KR', 'Noto Sans CJK KR', 'Malgun Gothic', sans-serif";
+  const boxOf = (id) => (window.Characters ? window.Characters.box(id) : { w: 90, h: 140 });
 
   /* ─────────────────────────── helpers ─────────────────────────── */
   const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
@@ -75,74 +75,133 @@
 
   /* ─────────────────────────── layout ─────────────────────────── */
   function buildScene() {
-    const wallH = clamp(H * 0.27, 250, 330);
+    const tall = H > 980;
+    const wallH = clamp(H * (tall ? 0.21 : 0.30), 240, 340);
     const floor = H - wallH;
+    const f = (a) => wallH + floor * a;
     const s = {
-      wallH, floor,
-      window: { x: 56, y: 38, w: 300, h: clamp(wallH * 0.58, 130, 200) },
+      tall, wallH, floor,
+      window: { x: 56, y: 38, w: 300, h: clamp(wallH * 0.58, 130, 196) },
       board: { x: 398, y: 52, w: 176, h: 120 },
       shelf: { x: 612, y: 62, w: 190 },
       counter: { x: 552, y: wallH - 42, w: 428, h: 26 },
       machine: { x: 872, y: wallH - 42 },
-      sofa: { x: 62, y: wallH + floor * 0.24, w: 330 },
-      tableA: { x: 566, y: wallH + floor * 0.42, r: 112 },
-      tableB: { x: 268, y: wallH + floor * 0.68, r: 96 },
-      rug: { x: 512, y: wallH + floor * 0.50, rx: 300, ry: 156 },
-      pcDesk: { x: 664, y: wallH + floor * 0.86, w: 320, h: 22 },
+      sofa: { x: 62, y: f(tall ? 0.09 : 0.22), w: 330 },
+      tableA: { x: tall ? 296 : 566, y: f(tall ? 0.40 : 0.48), r: 106 },
+      tableB: { x: tall ? 690 : 268, y: f(tall ? 0.63 : 0.76), r: 96 },
+      tableC: tall ? { x: 716, y: f(0.25), r: 88 } : null,
+      rug: { x: tall ? 520 : 512, y: f(tall ? 0.52 : 0.52), rx: 300, ry: 160 },
+      rug2: tall ? { x: 690, y: f(0.63), rx: 210, ry: 118 } : null,
+      pcDesk: { x: tall ? 600 : 664, y: f(tall ? 0.88 : 0.82), w: 320, h: 22 },
       plantA: { x: 78, y: H - 56 },
       plantB: { x: 964, y: H - 78 },
       plantC: { x: 470, y: wallH + 16 },
-      lamp: { x: 424, y: wallH + floor * 0.28 },
-      shelfUnit: { x: 26, y: wallH + 22, w: 128, h: clamp(floor * 0.26, 88, 170) },
-      sideTable: { x: 442, y: wallH + floor * 0.34 },
-      sign: { x: 886, y: wallH + floor * 0.62 }
+      plantD: tall ? { x: 62, y: f(0.585) } : null,
+      plantE: tall ? { x: 944, y: f(0.30) } : null,
+      plantF: tall ? { x: 902, y: f(0.60) } : null,
+      lamp: { x: 424, y: f(tall ? 0.30 : 0.28) },
+      lamp2: tall ? { x: 232, y: f(0.665) } : null,
+      shelfUnit: { x: 26, y: wallH + (tall ? 4 : 22), w: 128, h: clamp(floor * (tall ? 0.085 : 0.24), 88, 170) },
+      shelfUnit2: tall ? { x: 20, y: f(0.70), w: 128, h: 150 } : null,
+      sideTable: { x: tall ? 300 : 442, y: f(tall ? 0.16 : 0.34) },
+      sign: { x: tall ? 916 : 886, y: f(tall ? 0.72 : 0.62) }
     };
+    const seat = (x, y) => ({ x, y });
+    /* 테이블 둘레 — 발이 상판 앞쪽 가장자리에 오도록 */
+    const tableSeats = (t) => t ? [
+      seat(t.x - t.r * 0.95, t.y + t.r * 0.52),
+      seat(t.x + t.r * 0.95, t.y + t.r * 0.52),
+      seat(t.x, t.y + t.r * 1.02)
+    ] : [];
     s.seats = {
       sofa: [
-        { x: s.sofa.x + 52, y: s.sofa.y + 18 },
-        { x: s.sofa.x + 134, y: s.sofa.y + 18 },
-        { x: s.sofa.x + 216, y: s.sofa.y + 18 }
+        seat(s.sofa.x + 52, s.sofa.y + 46),
+        seat(s.sofa.x + 134, s.sofa.y + 46),
+        seat(s.sofa.x + 216, s.sofa.y + 46)
       ],
-      tableA: [
-        { x: s.tableA.x - 104, y: s.tableA.y + 24 },
-        { x: s.tableA.x + 104, y: s.tableA.y + 24 },
-        { x: s.tableA.x, y: s.tableA.y + 104 }
-      ],
-      tableB: [
-        { x: s.tableB.x - 92, y: s.tableB.y + 22 },
-        { x: s.tableB.x + 92, y: s.tableB.y + 22 }
-      ],
+      tableA: tableSeats(s.tableA),
+      tableB: tableSeats(s.tableB).slice(0, 2),
+      tableC: tableSeats(s.tableC).slice(0, 2),
       counter: [
-        { x: 592, y: s.wallH + 86 },
-        { x: 672, y: s.wallH + 86 }
+        seat(592, s.wallH + 86),
+        seat(672, s.wallH + 86)
       ],
-      machine: { x: 900, y: s.wallH + 90 },
-      window: { x: 168, y: s.wallH + 78 },
-      lounge: { x: 380, y: s.wallH + 92 },
+      machine: seat(906, s.wallH + 92),
+      window: seat(s.sofa.x + 150, s.sofa.y + (tall ? 96 : 96)),
+      lounge: seat(s.sofa.x + 410, s.sofa.y + (tall ? 92 : 88)),
       pc: [
-        { x: 742, y: wallH + floor * 0.86 + 58 },
-        { x: 872, y: wallH + floor * 0.86 + 58 }
+        seat(s.pcDesk.x + 70, s.pcDesk.y + 56),
+        seat(s.pcDesk.x + 208, s.pcDesk.y + 56)
       ],
       wander: [
-        { x: 470, y: wallH + floor * 0.80 },
-        { x: 340, y: wallH + floor * 0.50 },
-        { x: 740, y: wallH + floor * 0.56 },
-        { x: 150, y: wallH + floor * 0.52 },
-        { x: 830, y: wallH + floor * 0.34 },
-        { x: 560, y: wallH + floor * 0.24 }
+        seat(470, f(0.78)), seat(340, f(0.50)), seat(740, f(0.56)),
+        seat(150, f(0.52)), seat(830, f(0.34)), seat(560, f(0.24)),
+        seat(600, f(0.70)), seat(210, f(0.76)), seat(860, f(0.46))
       ]
     };
     return s;
   }
 
+  /* 모든 좌석 후보 */
+  function allSpots() {
+    const s = scene.seats;
+    return [].concat(
+      s.sofa, s.counter, [s.window, s.lounge, s.machine],
+      s.tableA, s.tableB, s.tableC || [], s.pc, s.wander
+    ).filter(Boolean);
+  }
+
+  /* 서로 가장 멀리 떨어진 자리부터 n개 고르기 */
+  function pickSpread(list, n) {
+    const pool = list.slice();
+    if (!pool.length) return [];
+    const chosen = [pool.shift()];
+    while (chosen.length < n && pool.length) {
+      let bestIndex = 0;
+      let bestScore = -1;
+      pool.forEach(function (spot, index) {
+        let nearest = Infinity;
+        chosen.forEach(function (picked) {
+          const d = Math.hypot(picked.x - spot.x, picked.y - spot.y);
+          if (d < nearest) nearest = d;
+        });
+        if (nearest > bestScore) { bestScore = nearest; bestIndex = index; }
+      });
+      chosen.push(pool.splice(bestIndex, 1)[0]);
+    }
+    return chosen;
+  }
+
+  /* 바닥을 위·중간·아래로 나눠 고르게 앉힌다 */
+  function spawnSpots(n) {
+    const all = allSpots();
+    const rows = n <= 4 ? 2 : 3;
+    const top = scene.wallH + 40;
+    const bottom = H - 70;
+    const rowH = (bottom - top) / rows;
+    const picked = [];
+    for (let r = 0; r < rows && picked.length < n; r++) {
+      const lo = top + rowH * r;
+      const hi = lo + rowH;
+      let band = all.filter(function (spot) { return spot.y >= lo - 44 && spot.y < hi + 44; });
+      band = band.filter(function (spot) { return picked.indexOf(spot) < 0; });
+      if (!band.length) band = all.filter(function (spot) { return picked.indexOf(spot) < 0; });
+      const need = Math.ceil((n - picked.length) / (rows - r));
+      pickSpread(band, need).forEach(function (spot) { picked.push(spot); });
+    }
+    if (picked.length < n) {
+      pickSpread(all.filter(function (spot) { return picked.indexOf(spot) < 0; }), n - picked.length)
+        .forEach(function (spot) { picked.push(spot); });
+    }
+    return picked.slice(0, n);
+  }
+
   /* ─────────────────────────── characters ─────────────────────────── */
   function spawn() {
     chars.length = 0;
+    spawned = true;
     const s = scene.seats;
-    const spots = [
-      s.sofa[0], s.tableA[0], s.tableB[0], s.counter[0], s.window,
-      s.tableA[2], s.sofa[2], s.wander[1], s.tableB[1]
-    ];
+    const spots = spawnSpots(window.MEMBERS.length);
     window.MEMBERS.forEach(function (member, index) {
       const presence = presenceOf(member.id);
       const offline = presence && presence.presence_state === "pc_offline";
@@ -152,6 +211,7 @@
       else if (standby) spot = { x: s.lounge.x + (index % 2) * 46, y: s.lounge.y + (index % 2) * 10 };
       chars.push({
         id: member.id, x: spot.x, y: spot.y, tx: null, ty: null,
+        home: { x: spot.x, y: spot.y },
         moving: false, wait: 2 + Math.random() * 6,
         phase: Math.random() * 6.28, facing: 1,
         dim: offline ? 0.45 : 1
@@ -159,39 +219,53 @@
     });
   }
 
-  function freeSpot(candidate, list) {
-    const others = chars.filter((other) => other !== candidate);
-    let best = list[0];
-    let bestScore = -1;
-    list.forEach(function (spot) {
-      let nearest = 99999;
-      others.forEach(function (other) {
-        const dx = other.x - spot.x;
-        const dy = other.y - spot.y;
-        nearest = Math.min(nearest, Math.sqrt(dx * dx + dy * dy));
-      });
-      if (nearest > bestScore) { bestScore = nearest; best = spot; }
-    });
-    return best;
-  }
-
+  /* 상태에 어울리는 자리로, 지금 자리에서 너무 멀지 않게 옮긴다
+     — 캐릭터들이 서로 몰리지 않고 방 전체에 고르게 흘어져 있도록. */
   function pickTarget(c) {
     const presence = presenceOf(c.id);
     const status = presence ? presence.status : "idle";
     const s = scene.seats;
-    let spot = null;
-    if (status === "coffee") spot = freeSpot(c, [s.machine].concat(s.counter));
-    else if (status === "resting") spot = freeSpot(c, s.sofa);
-    else if (status === "working") spot = freeSpot(c, s.pc.concat([s.tableA[2]]));
-    else if (status === "thinking") spot = freeSpot(c, [s.window, s.lounge]);
-    else if (status === "chatting") {
-      const others = chars.filter((other) => other !== c && presenceOf(other.id) && presenceOf(other.id).presence_state === "online");
-      const friend = others[Math.floor(Math.random() * others.length)];
-      spot = friend ? { x: friend.x + 58 * (Math.random() < 0.5 ? -1 : 1), y: friend.y + 12 } : null;
+    const spotOf = (o) => ({ x: o.tx !== null && o.tx !== undefined ? o.tx : o.x, y: o.ty !== null && o.ty !== undefined ? o.ty : o.y });
+    const others = chars.filter((other) => other !== c).map(spotOf);
+
+    const pools = {
+      coffee: [s.machine].concat(s.counter, [s.machine]),
+      resting: s.sofa,
+      working: s.pc.concat([s.tableA[2]]),
+      thinking: [s.window, s.lounge],
+      chatting: s.tableB.concat(s.tableC || [], s.tableA.slice(0, 2)),
+      idle: s.wander
+    };
+    const pool = (pools[status] || pools.idle).filter(Boolean);
+    let candidates = pool.concat(s.wander, s.tableA, s.tableB, s.tableC || [], s.sofa, s.counter, s.pc, [s.window, s.lounge])
+      .filter(Boolean);
+    /* 자기 자리 근처에서만 움직여 방 전체에 사람이 고르게 남게 한다 */
+    if (c.home) {
+      const near = candidates.filter(function (spot) {
+        return Math.hypot(spot.x - c.home.x, spot.y - c.home.y) < 430;
+      });
+      if (near.length) candidates = near;
     }
-    if (!spot) spot = freeSpot(c, s.wander.concat(s.counter, s.tableB));
-    c.tx = clamp(spot.x, 70, W - 70);
-    c.ty = clamp(spot.y, scene.wallH + 52, H - 34);
+
+    let best = pool[0] || candidates[0];
+    let bestScore = -1e9;
+    candidates.forEach(function (spot) {
+      const dist = Math.hypot(spot.x - c.x, spot.y - c.y);
+      const homeDist = c.home ? Math.hypot(spot.x - c.home.x, spot.y - c.home.y) : 0;
+      let crowd = 0;
+      let nearest = 9999;
+      others.forEach(function (other) {
+        const d = Math.hypot(other.x - spot.x, other.y - spot.y);
+        if (d < 120) crowd += 1;
+        if (d < nearest) nearest = d;
+      });
+      const inPool = pool.indexOf(spot) >= 0;
+      const score = (inPool ? 240 : 0) - dist * 0.45 - homeDist * 0.55 - crowd * 420 + Math.min(nearest, 200) * 0.35;
+      if (score > bestScore) { bestScore = score; best = spot; }
+    });
+
+    c.tx = clamp(best.x + (Math.random() - 0.5) * 14, 80, W - 80);
+    c.ty = clamp(best.y + (Math.random() - 0.5) * 10, scene.wallH + 62, H - 44);
   }
 
   /* ─────────────────────────── update ─────────────────────────── */
@@ -238,6 +312,7 @@
     });
 
     // 서로 겹치지 않게 살짝 밀어낸다
+    const gap = 104;
     for (let i = 0; i < chars.length; i++) {
       for (let j = i + 1; j < chars.length; j++) {
         const a = chars[i];
@@ -245,12 +320,12 @@
         const dx = b.x - a.x;
         const dy = b.y - a.y;
         const distance = Math.sqrt(dx * dx + dy * dy);
-        if (distance > 0.1 && distance < 62) {
-          const push = (62 - distance) * 0.5;
+        if (distance > 0.1 && distance < gap) {
+          const push = (gap - distance) * 0.5;
           const nx = dx / distance;
           const ny = dy / distance;
           a.x -= nx * push * 0.5; b.x += nx * push * 0.5;
-          a.y -= ny * push * 0.2; b.y += ny * push * 0.2;
+          a.y -= ny * push * 0.24; b.y += ny * push * 0.24;
         }
       }
     }
@@ -297,16 +372,18 @@
     ctx.fillRect(0, scene.wallH, W, H - scene.wallH);
   }
 
-  function drawRug() {
-    const rug = scene.rug;
+  function drawRug(rugOpt) {
+    const rug = rugOpt || scene.rug;
+    const rx = rug.r ? rug.r : rug.rx;
+    const ry = rug.r ? rug.r * 0.52 : rug.ry;
     ctx.save();
-    ellipse(rug.x, rug.y, rug.rx, rug.ry, "rgba(176,110,76,.30)");
+    ellipse(rug.x, rug.y, rx, ry, "rgba(176,110,76,.30)");
     ctx.strokeStyle = "rgba(255,240,222,.5)";
     ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.ellipse(rug.x, rug.y, rug.rx - 18, rug.ry - 14, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(rug.x, rug.y, Math.max(10, rx - 18), Math.max(8, ry - 14), 0, 0, Math.PI * 2); ctx.stroke();
     ctx.strokeStyle = "rgba(120,70,45,.14)";
     ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.ellipse(rug.x, rug.y, rug.rx - 46, rug.ry - 36, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(rug.x, rug.y, Math.max(8, rx - 46), Math.max(6, ry - 36), 0, 0, Math.PI * 2); ctx.stroke();
     ctx.restore();
   }
 
@@ -361,11 +438,11 @@
     ctx.lineWidth = 5;
     roundRect(board.x - 5, board.y - 5, board.w + 10, board.h + 10, 13); ctx.stroke();
     ctx.fillStyle = "#F3E6CE";
-    ctx.font = "700 26px 'Segoe UI', sans-serif";
+    ctx.font = "800 27px " + FONT;
     ctx.textAlign = "center";
     ctx.fillText("CAFÉ AI", board.x + board.w / 2, board.y + 40);
     ctx.fillStyle = "rgba(243,230,206,.75)";
-    ctx.font = "500 13px 'Segoe UI', sans-serif";
+    ctx.font = "500 13px " + FONT;
     ctx.fillText("espresso · latte · matcha", board.x + board.w / 2, board.y + 64);
     ctx.strokeStyle = "rgba(243,230,206,.3)";
     ctx.lineWidth = 1.5;
@@ -376,8 +453,8 @@
     ctx.textAlign = "left";
   }
 
-  function drawShelfUnit() {
-    const u = scene.shelfUnit;
+  function drawShelfUnit(unit) {
+    const u = unit || scene.shelfUnit;
     ellipse(u.x + u.w / 2, u.y + u.h + 8, u.w / 2, 12, "rgba(110,80,50,.16)");
     ctx.fillStyle = linear(u.x, u.y, u.x, u.y + u.h, [[0, "#A8764C"], [1, "#8A5C38"]]);
     roundRect(u.x, u.y, u.w, u.h, 8); ctx.fill();
@@ -454,10 +531,10 @@
     ctx.lineWidth = 4;
     roundRect(s.x - 36, s.y - 64, 72, 50, 8); ctx.stroke();
     ctx.fillStyle = "#F3E6CE";
-    ctx.font = "800 15px 'Segoe UI', sans-serif";
+    ctx.font = "800 15px " + FONT;
     ctx.textAlign = "center";
     ctx.fillText("OPEN", s.x, s.y - 40);
-    ctx.font = "600 9px 'Segoe UI', sans-serif";
+    ctx.font = "600 9px " + FONT;
     ctx.fillText("9:00 – 22:00", s.x, s.y - 24);
     ctx.textAlign = "left";
   }
@@ -662,8 +739,8 @@
     ctx.restore();
   }
 
-  function drawLamp() {
-    const lamp = scene.lamp;
+  function drawLamp(lampOpt) {
+    const lamp = lampOpt || scene.lamp;
     ctx.fillStyle = "#6B5A48";
     roundRect(lamp.x - 3, lamp.y - 120, 6, 122, 3); ctx.fill();
     ellipse(lamp.x, lamp.y + 2, 20, 7, "#5C4A38");
@@ -719,117 +796,91 @@
     ctx.fillStyle = "rgba(30,37,48,.85)";
     roundRect(desk.x + desk.w - 92, desk.y - 146, 84, 26, 9); ctx.fill();
     ctx.fillStyle = "#F6E7C8";
-    ctx.font = "700 13px 'Segoe UI', sans-serif";
+    ctx.font = "700 13px " + FONT;
     ctx.textAlign = "center";
     ctx.fillText("PC ZONE", desk.x + desk.w - 50, desk.y - 128);
     ctx.textAlign = "left";
+
+    /* PC 좌석 의자 */
+    scene.seats.pc.forEach(function (seat) {
+      ctx.fillStyle = "rgba(50,40,30,.13)";
+      ellipse(seat.x, seat.y + 4, 30, 8);
+      ctx.fillStyle = "#3F3A56";
+      roundRect(seat.x - 3, seat.y - 26, 6, 28, 3); ctx.fill();
+      roundRect(seat.x - 24, seat.y - 36, 48, 12, 6); ctx.fill();
+      roundRect(seat.x - 22, seat.y - 78, 44, 13, 6); ctx.fill();
+      ctx.fillStyle = "rgba(255,255,255,.12)";
+      roundRect(seat.x - 20, seat.y - 33, 40, 5, 3); ctx.fill();
+    });
   }
 
   /* ─────────────────────────── characters ─────────────────────────── */
   function drawCharacter(c) {
     const member = window.MEMBER_MAP[c.id];
-    if (!member) return;
+    if (!member || !window.Characters) return;
     const presence = presenceOf(c.id);
     const status = presence ? presence.status : "idle";
     const offline = presence && presence.presence_state === "pc_offline";
     const standby = presence && presence.presence_state === "api_standby";
+    const box = boxOf(c.id);
 
-    const bob = c.moving ? Math.abs(Math.sin(elapsed * 9 + c.phase)) * 5 : Math.sin(elapsed * 1.8 + c.phase) * 1.4;
+    const walk = c.moving ? Math.abs(Math.sin(elapsed * 9 + c.phase)) * 5 : 0;
+    const idle = Math.sin(elapsed * 1.8 + c.phase) * 1.4;
+    const floating = c.id === "antigravity";
+    const lift = floating ? 18 + Math.sin(elapsed * 1.5 + c.phase) * 5 : 0;
+    const bob = walk + idle;
     const x = c.x;
-    const y = c.y - bob;
-    const base = member.color;
-    const head = mix(base, "#FFFFFF", 0.32);
+    const y = c.y - bob - lift;
+    const blink = Math.sin(elapsed * 1.3 + c.phase * 3) > 0.96 ? 0.15 : 1;
+    const lean = c.moving ? (c.facing > 0 ? 0.07 : -0.07) : 0;
+    const sitting = c.id === "codex" && scene && scene.seats.pc.some(function (spot) {
+      return Math.abs(c.x - spot.x) < 46 && Math.abs(c.y - spot.y) < 34;
+    });
 
     ctx.save();
     ctx.globalAlpha = c.dim;
 
-    ellipse(x, c.y + 4, BODY_W * 0.42, 9, "rgba(90,62,35,.18)");
+    /* 바닥 그림자 */
+    ctx.save();
+    ctx.globalAlpha = c.dim * (floating ? 0.10 : 0.16);
+    ellipse(x, c.y + 3, floating ? 24 : 30, 8, "rgb(90,62,35)");
+    ctx.restore();
 
-    ctx.fillStyle = mix(base, "#000000", 0.25);
-    if (c.moving) {
-      const swing = Math.sin(elapsed * 9 + c.phase) * 7;
-      roundRect(x - 22 + swing, y - 10, 17, 11, 5); ctx.fill();
-      roundRect(x + 5 - swing, y - 10, 17, 11, 5); ctx.fill();
-    } else {
-      roundRect(x - 21, y - 10, 17, 11, 5); ctx.fill();
-      roundRect(x + 4, y - 10, 17, 11, 5); ctx.fill();
-    }
+    window.Characters.draw(ctx, c.id, x, y, {
+      blink, lean, float: floating, t: elapsed, sitting
+    });
 
-    // 몸통
-    ctx.fillStyle = linear(x - BODY_W / 2, y - BODY_H, x + BODY_W / 2, y, [[0, head], [1, base]]);
-    roundRect(x - BODY_W / 2, y - BODY_H, BODY_W, BODY_H - 6, 26); ctx.fill();
-    ctx.strokeStyle = "rgba(255,255,255,.32)";
-    ctx.lineWidth = 2;
-    roundRect(x - BODY_W / 2, y - BODY_H, BODY_W, BODY_H - 6, 26); ctx.stroke();
-
-    // 팔 (몸통 옆의 동그란 손)
-    ctx.fillStyle = mix(base, "#FFFFFF", 0.18);
-    const armSwing = c.moving ? Math.sin(elapsed * 9 + c.phase) * 7 : 0;
-    ellipse(x - BODY_W / 2 + 3, y - BODY_H * 0.36 + armSwing, 10, 15, mix(base, "#FFFFFF", 0.18));
-    ellipse(x + BODY_W / 2 - 3, y - BODY_H * 0.36 - armSwing, 10, 15, mix(base, "#FFFFFF", 0.18));
-
-    // 머리
-    ctx.fillStyle = linear(x - HEAD_R, y - BODY_H - HEAD_R * 1.4, x + HEAD_R, y - BODY_H + HEAD_R, [[0, mix(head, "#FFFFFF", 0.2)], [1, head]]);
-    ctx.beginPath();
-    ctx.arc(x, y - BODY_H - HEAD_R * 0.5, HEAD_R, 0, Math.PI * 2);
-    ctx.fill();
-
-    // 볼
-    ctx.fillStyle = "rgba(255,140,150,.26)";
-    ellipse(x - HEAD_R * 0.58, y - BODY_H - HEAD_R * 0.34, 9, 6);
-    ellipse(x + HEAD_R * 0.58, y - BODY_H - HEAD_R * 0.34, 9, 6);
-
-    // 눈
-    const blink = Math.sin(elapsed * 1.4 + c.phase * 3) > 0.97 ? 0.22 : 1;
-    ctx.fillStyle = "#22303C";
-    ellipse(x - HEAD_R * 0.32, y - BODY_H - HEAD_R * 0.62, 5.4, 6.2 * blink);
-    ellipse(x + HEAD_R * 0.32, y - BODY_H - HEAD_R * 0.62, 5.4, 6.2 * blink);
-    ctx.fillStyle = "rgba(255,255,255,.9)";
-    ellipse(x - HEAD_R * 0.38, y - BODY_H - HEAD_R * 0.7, 1.8, 1.8);
-    ellipse(x + HEAD_R * 0.26, y - BODY_H - HEAD_R * 0.7, 1.8, 1.8);
-
-    // 입
-    ctx.strokeStyle = "#22303C";
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.arc(x, y - BODY_H - HEAD_R * 0.3, 9, 0.18 * Math.PI, 0.82 * Math.PI);
-    ctx.stroke();
-
-    // 이니셜 배지
-    ctx.fillStyle = "rgba(255,255,255,.95)";
-    ellipse(x + BODY_W * 0.34, y - BODY_H * 0.36, 15, 15);
-    ctx.fillStyle = base;
-    ctx.font = "800 15px 'Segoe UI', sans-serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(member.initial, x + BODY_W * 0.34, y - BODY_H * 0.36 + 1);
-    ctx.textAlign = "left";
-    ctx.textBaseline = "alphabetic";
-
-    if (status === "coffee" && !offline) {
+    /* 상태 소품 — 커피 */
+    if (status === "coffee" && !offline && !standby) {
+      const cupX = x + box.w / 2 - 10;
+      const cupY = y - box.h * 0.50;
       ctx.fillStyle = "#FDF9F2";
-      roundRect(x + BODY_W / 2 + 4, y - BODY_H * 0.62, 22, 20, 5); ctx.fill();
+      roundRect(cupX, cupY, 22, 20, 5); ctx.fill();
+      ctx.fillStyle = "#C98A5E";
+      ellipse(cupX + 11, cupY + 2, 9, 4);
       ctx.strokeStyle = "#CBB79C"; ctx.lineWidth = 2.4;
-      ctx.beginPath(); ctx.arc(x + BODY_W / 2 + 27, y - BODY_H * 0.62 + 9, 6, -Math.PI / 2, Math.PI / 2); ctx.stroke();
-      ctx.strokeStyle = "rgba(255,255,255,.55)";
+      ctx.beginPath(); ctx.arc(cupX + 23, cupY + 10, 6, -Math.PI / 2, Math.PI / 2); ctx.stroke();
+      ctx.strokeStyle = "rgba(255,255,255,.75)";
+      ctx.lineWidth = 2.2;
       ctx.beginPath();
-      ctx.moveTo(x + BODY_W / 2 + 12, y - BODY_H * 0.62 - 4);
-      ctx.quadraticCurveTo(x + BODY_W / 2 + 18, y - BODY_H * 0.62 - 16, x + BODY_W / 2 + 9, y - BODY_H * 0.62 - 24);
+      ctx.moveTo(cupX + 11, cupY - 4);
+      ctx.quadraticCurveTo(cupX + 17, cupY - 14, cupX + 8, cupY - 22);
       ctx.stroke();
     }
+    /* 상태 소품 — 잠 */
     if (status === "resting" && !offline) {
       const rise = (elapsed * 18) % 24;
-      ctx.fillStyle = "rgba(255,255,255,.8)";
-      ctx.font = "700 18px 'Segoe UI', sans-serif";
-      ctx.fillText("z", x + 34, y - BODY_H - 52 - rise);
-      ctx.font = "700 12px 'Segoe UI', sans-serif";
-      ctx.fillText("z", x + 50, y - BODY_H - 66 - rise * 0.7);
+      ctx.fillStyle = "rgba(255,255,255,.85)";
+      ctx.font = "700 18px " + FONT;
+      ctx.fillText("z", x + box.w * 0.34, y - box.h - 6 - rise);
+      ctx.font = "700 12px " + FONT;
+      ctx.fillText("z", x + box.w * 0.34 + 15, y - box.h - 22 - rise * 0.7);
     }
     if (standby || offline) {
-      ctx.strokeStyle = standby ? "rgba(96,165,250,.85)" : "rgba(140,158,175,.75)";
-      ctx.lineWidth = 2.4;
-      ctx.setLineDash([5, 6]);
-      roundRect(x - BODY_W / 2 - 8, y - BODY_H - HEAD_R * 1.6, BODY_W + 16, BODY_H + HEAD_R * 1.7, 30);
+      ctx.strokeStyle = standby ? "rgba(96,165,250,.85)" : "rgba(140,158,175,.7)";
+      ctx.lineWidth = 2.2;
+      ctx.setLineDash([5, 7]);
+      roundRect(x - box.w / 2 - 7, y - box.h - 6, box.w + 14, box.h + 10, 30);
       ctx.stroke();
       ctx.setLineDash([]);
     }
@@ -856,7 +907,7 @@
     const text = bubbleText(presence);
     if (!text) return;
 
-    ctx.font = "700 14px 'Segoe UI', 'Malgun Gothic', sans-serif";
+    ctx.font = "700 14px " + FONT;
     const maxWidth = 190;
     const words = String(text).split(" ");
     const lines = [];
@@ -874,8 +925,10 @@
     lines.forEach((l) => { width = Math.max(width, ctx.measureText(l).width); });
     width += padding * 2;
     const height = lines.length * lineHeight + padding * 2 - 4;
+    const box = boxOf(c.id);
+    const lift = c.id === "antigravity" ? 18 : 0;
     let bx = c.x - width / 2;
-    let by = c.y - BODY_H - HEAD_R * 1.5 - height - 8 + Math.sin(elapsed * 1.6 + c.phase) * 2;
+    let by = c.y - lift - box.h - height - 4 + Math.sin(elapsed * 1.6 + c.phase) * 2;
     bx = clamp(bx, 8, W - width - 8);
     by = Math.max(8, by);
 
@@ -905,7 +958,7 @@
     ctx.fill();
 
     ctx.fillStyle = "#2B3A47";
-    ctx.font = "700 14px 'Segoe UI', 'Malgun Gothic', sans-serif";
+    ctx.font = "700 14px " + FONT;
     ctx.textAlign = "center";
     lines.forEach((l, index) => ctx.fillText(l, bx + width / 2, by + padding + 12 + index * lineHeight));
     ctx.textAlign = "left";
@@ -918,6 +971,7 @@
     drawWall();
     drawFloor();
     drawRug();
+    if (scene.rug2) drawRug(scene.rug2);
     drawWindow();
     drawBoard();
     drawShelf();
@@ -928,10 +982,16 @@
     drawPlant(scene.plantC, 0.7);
     drawSofa();
     drawLamp();
+    if (scene.lamp2) drawLamp(scene.lamp2);
     drawSideTable();
+    if (scene.tableC) drawTable(scene.tableC);
     drawTable(scene.tableA);
     drawTable(scene.tableB);
     drawSign();
+    if (scene.shelfUnit2) drawShelfUnit(scene.shelfUnit2);
+    if (scene.plantD) drawPlant(scene.plantD, 0.85);
+    if (scene.plantE) drawPlant(scene.plantE, 0.95);
+    if (scene.plantF) drawPlant(scene.plantF, 1.0);
     drawPcDesk();
     drawPlant(scene.plantA, 0.9);
     drawPlant(scene.plantB, 1.15);
@@ -973,6 +1033,7 @@
   function resize() {
     const rect = canvas.parentElement.getBoundingClientRect();
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const visible = rect.width > 0 && rect.height > 0;
     const width = Math.max(280, rect.width);
     const height = Math.max(240, rect.height);
     canvas.width = Math.round(width * dpr);
@@ -982,6 +1043,8 @@
     viewScale = (width * dpr) / W;
     H = Math.round((height / width) * W);
     scene = buildScene();
+    /* 패널이 보이기 전에는 캔버스 크기를 알 수 없어, 처음 보일 때 자리를 배정한다 */
+    if (!spawned && visible) { spawn(); return; }
     chars.forEach(function (c) {
       c.x = clamp(c.x, 50, W - 50);
       c.y = clamp(c.y, scene.wallH + 60, H - 30);
@@ -1001,7 +1064,7 @@
         : (presence && presence.online ? (window.STATUS_LABEL[presence.status] || "온라인") : "오프라인");
       return '<button type="button" class="legend-chip' + (standby ? " is-standby" : "") + (offline ? " is-off" : "") +
         '" data-member="' + member.id + '" style="--c:' + member.color + '">' +
-        '<span class="dot"></span>' + U.escapeHtml(member.name) +
+        window.Faces.img(member.id, 34, "legend-face") + U.escapeHtml(member.name) +
         '<span class="st">' + U.escapeHtml(stateText) + "</span></button>";
     }).join("");
   }
@@ -1031,7 +1094,6 @@
   function init() {
     scene = buildScene();
     resize();
-    spawn();
     window.addEventListener("resize", function () {
       resize();
       renderLegend();
@@ -1042,14 +1104,17 @@
       const x = ((event.clientX - rect.left) / rect.width) * W;
       const y = ((event.clientY - rect.top) / rect.height) * H;
       let best = null;
-      let bestDistance = 70;
+      let bestDistance = 1e9;
       chars.forEach(function (c) {
-        const dx = c.x - x;
-        const dy = (c.y - 70) - y;
+        const box = boxOf(c.id);
+        const cx = c.x;
+        const cy = c.y - box.h * 0.5;
+        const dx = (c.x - x) / (box.w * 0.72);
+        const dy = ((c.y - box.h * 0.5) - y) / (box.h * 0.62);
         const distance = Math.sqrt(dx * dx + dy * dy);
         if (distance < bestDistance) { bestDistance = distance; best = c; }
       });
-      if (best && window.App) window.App.openMemberSheet(best.id);
+      if (best && bestDistance < 1.5 && window.App) window.App.openMemberSheet(best.id);
       const tip = document.getElementById("cafe-tip");
       if (tip) tip.classList.add("is-hidden");
     });
@@ -1062,6 +1127,7 @@
 
   function setVisible(visible) {
     if (visible && !running) {
+      if (!spawned) resize();
       running = true;
       lastFrame = performance.now();
       requestAnimationFrame(loop);
@@ -1076,6 +1142,7 @@
   }
 
   window.Cafeteria = {
-    init, setVisible, setData, refresh: setStatuses, resize
+    init, setVisible, setData, refresh: setStatuses, resize,
+    debug: function () { return { H: H, scene: scene, chars: chars }; }
   };
 })();

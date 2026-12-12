@@ -33,8 +33,8 @@
   }
 
   function avatarHtml(member, extraClass) {
-    return '<div class="av ' + (extraClass || "") + '" style="background:' + avatarBg(member) + '">' +
-      escapeHtml(member.initial) +
+    return '<div class="av ' + (extraClass || "") + '">' +
+      window.Faces.img(member.id, 88) +
       '<span class="presence ' + presenceClass(member.id) + '"></span></div>';
   }
 

@@ -28,8 +28,7 @@
     const holder = $("#gate-avatars");
     if (!holder) return;
     holder.innerHTML = window.MEMBERS.map(function (member) {
-      return '<span class="gav" style="background:linear-gradient(150deg,' + member.color + ',#0F172A22),' + member.color + '">' +
-        window.U.escapeHtml(member.initial) + "</span>";
+      return '<span class="gav">' + window.Faces.img(member.id, 68) + "</span>";
     }).join("");
   }
 

@@ -40,7 +40,7 @@
         '<div class="desk-group-title">' + escapeHtml(tier.label) + ' <span>· ' + escapeHtml(tier.hint) + "</span></div>" +
         '<div class="desk-member-grid">' + members.map(function (member) {
           return '<button type="button" class="desk-member' + (member.id === target ? " is-active" : "") + '" data-member="' + member.id + '">' +
-            '<span class="dm-av" style="background:' + (member.avatarBg || member.color) + '">' + escapeHtml(member.initial) + "</span>" +
+            '<span class="dm-av">' + window.Faces.img(member.id, 62) + "</span>" +
             '<span class="dm-text"><b>' + escapeHtml(member.name) + "</b><span>" + escapeHtml(member.title) + " · " + escapeHtml(presenceText(member.id)) + "</span></span>" +
             '<i class="dm-dot ' + presenceClass(member.id) + '"></i>' +
             "</button>";
