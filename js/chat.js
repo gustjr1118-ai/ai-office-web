@@ -60,16 +60,16 @@
 
       /* ① 사용자가 보낸 말풍선 */
       if (item.author === "user") {
-        const head = isMeeting
-          ? '<div class="quote">🤝 자동 회의 ' + turn + "/" + maxTurns + " · " + escapeHtml(item.participants.map(function (id) {
+        const quote = isMeeting
+          ? "🤝 자동 회의 " + turn + "/" + maxTurns + " · " + escapeHtml(item.participants.map(function (id) {
               const p = memberOf(id);
               return p ? p.name : id;
-            }).join(" · ")) + "</div>"
+            }).join(" · "))
           : "";
         const text = isMeeting ? cleanTopic(item.message) : item.message;
         html += '<div class="msg me">' +
           '<div class="msg-body"><div class="msg-name"></div>' +
-          '<div class="bubble">' + head + '<div class="txt">' + escapeHtml(text) + "</div></div>" +
+          bubbleHtml(text, { quote: quote }) +
           "</div>" +
           '<div class="msg-time">' + fmtTime(item.created_at) + "</div>" +
           "</div>";
