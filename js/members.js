@@ -21,7 +21,7 @@ window.MEMBERS = [
     tagline: "문장과 톤을 다듬는 쪽", line: "한 줄로 줄여 볼게요."
   },
   {
-    id: "dot", name: "GPT 닷", alias: "닷", mention: "DOT", cycle: "미정",
+    id: "dot", name: "GPT 닷", alias: "닷", mention: "DOT", cycle: "30분",
     initial: "D", avatarBg: "#7B2D45", color: "#FBBF24", tier: "cloud",
     title: "기획·조사", role: "분석 · 전략 검토",
     tagline: "숫자와 논리를 보는 쪽", line: "숫자로 보면 답이 보여요."
