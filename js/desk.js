@@ -24,7 +24,7 @@
         '<div class="desk-member-grid">' + members.map(function (member) {
           return '<button type="button" class="desk-member' + (member.id === target ? " is-active" : "") + '" data-member="' + member.id + '">' +
             '<span class="dm-av">' + window.Faces.img(member.id, 62) + "</span>" +
-            '<span class="dm-text"><b>' + escapeHtml(member.name) + "</b><span>" + escapeHtml(member.title) + " · " + escapeHtml(presenceLabel(member.id)) + "</span></span>" +
+            '<span class="dm-text"><b>' + escapeHtml(member.name) + "</b><span>" + escapeHtml(member.title) + (member.cycle ? " · " + escapeHtml(member.cycle) : "") + " · " + escapeHtml(presenceLabel(member.id)) + "</span></span>" +
             '<i class="dm-dot ' + presenceClass(presenceOf(member.id)) + '"></i>' +
             "</button>";
         }).join("") + "</div></div>";

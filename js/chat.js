@@ -97,7 +97,7 @@
         html += '<div class="msg' + (cont ? " cont" : "") + '">' +
           (cont ? '<div class="av" style="visibility:hidden"></div>' : avatarHtml(member)) +
           '<div class="msg-body">' +
-          '<div class="msg-name"><b>' + escapeHtml(member.name) + "</b><small>" + escapeHtml(member.title || member.short) + "</small>" + chip + "</div>" +
+          '<div class="msg-name"><b>' + escapeHtml(member.name) + "</b><small>" + escapeHtml(member.title || member.short) + (member.cycle ? " · " + escapeHtml(member.cycle) : "") + "</small>" + chip + "</div>" +
           bubbleHtml(item.reply, { quote: quote }) +
           "</div>" +
           '<div class="msg-time">' + fmtTime(item.replied_at) + "</div>" +
@@ -175,8 +175,9 @@
       const label = member.id === "dot" ? "@DOT" :
         member.id === "codex" ? "@CODEX" : member.id === "antigravity" ? "@Antigravity" : "@" + member.name;
       const icon = member.tier === "local_pc" ? '<span class="emoji">💻</span>' : "";
+      const cycle = member.cycle ? '<span class="cycle">' + escapeHtml(member.cycle) + "</span>" : "";
       return '<button type="button" class="mention' + local_class + (on ? " is-on" : "") + '" data-mention="' + member.id + '">' +
-        icon + '<span>' + escapeHtml(label) + "</span></button>";
+        icon + '<span>' + escapeHtml(label) + "</span>" + cycle + "</button>";
     };
 
     let html = '<button type="button" class="mention main" data-action="call-pickle">✨ 피클 부르기</button>';

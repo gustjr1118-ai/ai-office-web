@@ -305,6 +305,7 @@ h1, h2, h3, p { margin: 0; }
 .mention.is-on { background: #EDF7F1; border-color: #A9D6BC; }
 .mention.all { color: #16202B; }
 .mention .emoji { font-size: 11px; }
+.mention .cycle { font-size: 10px; font-weight: 700; opacity: .62; margin-left: 1px; }
 
 .input-row { display: flex; align-items: flex-end; gap: 7px; }
 #chat-input, #desk-input {
