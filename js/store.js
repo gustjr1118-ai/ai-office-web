@@ -175,7 +175,7 @@
   }
 
   function demoItems() {
-    const participants = ["pickle", "muse", "keyring", "dot"];
+    const participants = ["pickle", "muse", "keyring"];
     const meetingTopic = "12월 AI-DESK 카드뉴스 10편 라인업 짜줘";
     const item = (id, fields) => Object.assign({
       id: id,
